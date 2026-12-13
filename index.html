@@ -297,6 +297,38 @@ textarea.input{resize:vertical;line-height:1.85}
 .seg button{flex:1;appearance:none;background:none;border:0;color:var(--ink-45);font:inherit;font-size:13px;padding:10px 0;border-radius:999px;cursor:pointer;transition:background .2s,color .2s}
 .seg button[data-on="true"]{background:rgba(200,169,106,.13);color:var(--gold)}
 .mine{display:flex;flex-direction:column}
+
+/* ---------- خدمة العملاء ---------- */
+.support-card{display:flex;align-items:center;gap:14px;border:1px solid var(--hair);border-radius:20px;padding:15px 16px;background:rgba(255,255,255,.014);text-decoration:none;color:var(--ink);transition:border-color .24s ease,background-color .24s ease}
+.support-card.new{border-color:var(--gold-line);background:rgba(200,169,106,.05)}
+.support-card:active{border-color:var(--gold-line)}
+.support-ico{flex:0 0 auto;width:40px;height:40px;border-radius:999px;border:1px solid var(--gold-line);background:var(--gold-soft);color:var(--gold);display:inline-flex;align-items:center;justify-content:center}
+.support-body{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 auto}
+.support-t{font-size:15px;font-weight:400}
+.support-s{font-size:12px;line-height:1.7;color:var(--ink-45)}
+.support-go{flex:0 0 auto;color:var(--ink-28);display:inline-flex}
+.support-new{flex:0 0 auto;font-size:10px;font-weight:500;letter-spacing:.06em;color:#0A0A0B;background:var(--gold);border-radius:999px;padding:2px 9px}
+.nav-dot{position:absolute;top:13px;inset-inline-start:calc(50% + 7px);width:5px;height:5px;border-radius:999px;background:var(--gold)}
+.chat{display:flex;flex-direction:column;gap:9px}
+.bub{max-width:78%;border:1px solid var(--hair);border-radius:16px;padding:10px 14px;background:#0F0F11}
+.bub.me{align-self:flex-end;background:rgba(200,169,106,.13);border-color:var(--gold-line)}
+.bub.them{align-self:flex-start}
+.bub-t{font-size:10px;letter-spacing:.05em;color:var(--ink-45);margin-bottom:3px}
+.bub-b{font-size:13.5px;line-height:1.85;white-space:pre-wrap}
+.composer{display:flex;align-items:flex-end;gap:10px;border:1px solid var(--hair);border-radius:18px;padding:8px 10px 8px 8px;background:var(--field)}
+.composer .input{border:0;background:transparent;padding:8px 6px;min-height:46px;max-height:150px;resize:none;font-size:14px;line-height:1.7}
+.composer .input:focus{background:transparent}
+.composer .btn{flex:0 0 auto;min-height:44px;padding:0 20px;font-size:13.5px}
+.contact{display:flex;flex-direction:column;border:1px solid var(--hair);border-radius:20px;overflow:hidden;background:rgba(255,255,255,.014)}
+.contact-row{display:flex;align-items:center;gap:12px;padding:13px 15px;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--hair)}
+.contact-row:last-child{border-bottom:0}
+.contact-row:active{background:rgba(200,169,106,.05)}
+.contact-ico{flex:0 0 auto;width:34px;height:34px;border-radius:999px;border:1px solid var(--gold-line);background:var(--gold-soft);color:var(--gold);display:inline-flex;align-items:center;justify-content:center}
+.contact-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
+.contact-k{font-size:10.5px;letter-spacing:.1em;color:var(--ink-45)}
+.contact-v{font-size:13.5px;color:var(--ink);direction:ltr;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contact-go{flex:0 0 auto;color:var(--ink-28);display:inline-flex}
+
 </style>
 </head>
 <body>
@@ -437,6 +469,7 @@ const state = {
   view: null,
   wvFull: false,
   notifs: { items: [], unread: 0, busy: false, err: '', loaded: false },
+  chat: { items: [], unread: 0, busy: false, err: '', loaded: false, text: '', sending: false, errMsg: '' },
   order: { name: '', phone: '', note: '', wallet: 'vodafone', ref: '', busy: false, err: '', done: null, proofName: '' },
   track: { code: '', phone: '', order: null, lines: [], busy: false, err: '', empty: false },
   auth: { mode: 'signin', phone: '', pass: '', busy: false, errPhone: '', errPass: '', general: '', notice: '', token: '', userPhone: '', orders: [], ordersBusy: false, ordersErr: '', pending: false, loaded: false },
@@ -536,7 +569,10 @@ const ICON = {
   arrow: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>',
   plus: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   close: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  play: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 6.2 17 12l-8.5 5.8z"/></svg>'
+  play: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 6.2 17 12l-8.5 5.8z"/></svg>',
+  support: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.4 12.2c0 3.7-3.3 6.7-7.4 6.7-.9 0-1.7-.1-2.5-.4l-3.9 1.5 1.1-3.1c-1.3-1.2-2.1-2.8-2.1-4.7 0-3.7 3.3-6.7 7.4-6.7s7.4 3 7.4 6.7z"/><circle cx="9.6" cy="12.1" r=".8" fill="currentColor" stroke="none"/><circle cx="13" cy="12.1" r=".8" fill="currentColor" stroke="none"/><circle cx="16.4" cy="12.1" r=".8" fill="currentColor" stroke="none"/></svg>',
+  mail: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.4"/><path d="M3.6 7.2 12 13l8.4-5.8"/></svg>',
+  wa: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 11.7a8.2 8.2 0 0 1-12.1 7.2L3.9 20.1l1.4-4.1a8.2 8.2 0 1 1 14.9-4.3z"/><path d="M9 8.7c-.4 0-.7.2-.9.5-.3.4-.6 1-.3 1.9.4 1 1.5 2.3 3 3 1.1.5 1.8.4 2.3.1.4-.2.7-.7.7-1.1 0-.2-.1-.3-.2-.4l-1.3-.6c-.2-.1-.3 0-.4.1l-.4.5c-.1.1-.2.1-.4 0-.5-.2-1-.7-1.4-1.1-.2-.3-.2-.4 0-.5l.3-.4c.1-.2.1-.3 0-.4l-.6-1.2c-.1-.2-.2-.3-.4-.3z"/></svg>'
 };
 const ART = {
   1: "<svg viewBox=\"0 0 100 56\" preserveAspectRatio=\"xMidYMid meet\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"38\" y=\"8\" width=\"24\" height=\"40\" rx=\"5\" fill=\"none\" stroke=rgba(200,169,106,0.46) stroke-width=\"1.6\" /><path d=\"M47 22 L55 28 L47 34 Z\" fill=#C8A96A /><rect x=\"66\" y=\"14\" width=\"2.4\" height=\"28\" rx=\"1.2\" fill=rgba(200,169,106,0.22) /><rect x=\"71\" y=\"20\" width=\"2.4\" height=\"22\" rx=\"1.2\" fill=rgba(200,169,106,0.22) /></svg>",
@@ -584,7 +620,7 @@ function shell(inner, opts) {
     <div class="wm-sub">${APP_LATIN}</div>
   </header>
   <main class="main">${inner}</main>
-  ${opts.noNav ? '' : `<nav class="nav">${TABS.map((t) => `<a href="#${t.to}" ${route === t.to ? 'aria-current="page"' : ''}>${ICON[t.icon]}<span>${t.label}</span></a>`).join('')}</nav>`}`;
+  ${opts.noNav ? '' : `<nav class="nav">${TABS.map((t) => `<a href="#${t.to}" ${route === t.to ? 'aria-current="page"' : ''}>${ICON[t.icon]}<span>${t.label}</span>${t.to === '/account' && state.chat && state.chat.unread ? '<i class="nav-dot"></i>' : ''}</a>`).join('')}</nav>`}`;
 }
 
 /* ---------- عني ---------- */
@@ -924,6 +960,7 @@ function currentScreen() {
   if (state.route === '/pay') return screenPay();
   if (state.route === '/account') return screenAccount();
   if (state.route === '/notifications') return screenNotifs();
+  if (state.route === '/support') return screenSupport();
   return screenAbout();
 }
 
@@ -957,6 +994,7 @@ function route() {
   state.route = raw === '' ? '/' : raw;
   if (state.route !== '/projects') state.view = null;
   if (state.route === '/notifications') setTimeout(markNotifsRead, 400);
+  setTimeout(chatTick, 300);
   render();
 }
 
@@ -1054,6 +1092,169 @@ function screenNotifs() {
   </div>`;
 }
 
+
+/* ---------- خدمة العملاء: كل نداءات الداتابيز هنا ---------- */
+/* أسماء الدوال بتتحط هنا وبس، من عقد الـRPC. فاضية لحد ما العقد يوصل. */
+const CHAT_API = {
+  listRpc: 'my_chat_messages',
+  sendRpc: 'send_chat_message',
+  countRpc: 'my_chat_unread_count',
+  async list(token) {
+    if (!this.listRpc) return [];
+    const rows = await api('/rest/v1/rpc/' + this.listRpc, { method: 'POST', body: { p_token: token } });
+    return Array.isArray(rows) ? rows : [];
+  },
+  async send(token, body) {
+    if (!this.sendRpc) throw new Error('NOT_WIRED');
+    return api('/rest/v1/rpc/' + this.sendRpc, { method: 'POST', body: { p_token: token, p_body: body } });
+  },
+  async count(token) {
+    if (!this.countRpc) return 0;
+    const n = await api('/rest/v1/rpc/' + this.countRpc, { method: 'POST', body: { p_token: token } });
+    return Number(n) || 0;
+  }
+};
+
+const SUPPORT_MAIL = 'za1913281@gmail.com';
+const SUPPORT_PHONE = '01005703783';
+const SUPPORT_WA = 'https://wa.me/201005703783';
+
+function chatClock(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  const h = d.getHours();
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  const p = (n) => String(n).padStart(2, '0');
+  return ar(h12 + ':' + p(d.getMinutes())) + (h < 12 ? ' ص' : ' م');
+}
+
+function normChat(r) {
+  const body = r.body || r.message || r.text || r.content || '';
+  const ts = r.created_at || r.ts || r.sent_at || '';
+  const sender = String(r.sender || r.from_role || r.author || '').toLowerCase();
+  return { id: String(r.id || r.message_id || ''), body, ts, mine: sender !== 'admin' };
+}
+
+async function refreshChatUnread() {
+  const a = state.auth, c = state.chat;
+  if (!a.token) { c.unread = 0; return; }
+  const before = c.unread;
+  try { c.unread = await CHAT_API.count(a.token); } catch (e) { return; }
+  if (before !== c.unread && state.route !== '/support') render();
+}
+
+async function loadChat() {
+  const a = state.auth, c = state.chat;
+  if (!a.token) { c.items = []; c.unread = 0; c.loaded = false; return; }
+  if (!CHAT_API.listRpc) { c.loaded = true; return; }
+  c.busy = true;
+  try {
+    const rows = await CHAT_API.list(a.token);
+    c.items = rows.map(normChat);
+    c.err = '';
+  } catch (e) {
+    const m = String((e && e.message) || '');
+    if (/لازم تدخل/.test(m)) { clearAuthState(); return; }
+    c.err = 'error';
+  }
+  c.busy = false;
+  c.loaded = true;
+  await refreshChatUnread();
+}
+
+/* عداد الرسايل: بيتحدّث لما العميل يتنقل بين الشاشات، ومفيش أي setInterval */
+function chatTick() {
+  const a = state.auth, c = state.chat;
+  if (!a.token) return;
+  if (state.route === '/support') {
+    loadChat().then(() => { c.unread = 0; render(); });
+  } else {
+    refreshChatUnread();
+  }
+}
+
+async function sendChat() {
+  const a = state.auth, c = state.chat;
+  if (!a.token) { location.hash = '#/account'; return; }
+  const body = String(c.text || '').trim();
+  if (!body || c.sending) return;
+  c.errMsg = '';
+  c.sending = true;
+  const tmp = { id: 'tmp-' + Date.now(), body, ts: new Date().toISOString(), mine: true };
+  c.items = c.items.concat([tmp]);
+  c.text = '';
+  render();
+  try {
+    await CHAT_API.send(a.token, body);
+    await loadChat();
+    c.unread = 0;
+  } catch (e) {
+    c.items = c.items.filter((x) => x.id !== tmp.id);
+    const m = String((e && e.message) || '');
+    const fromDb = m && m !== 'NOT_WIRED' && m !== 'NETWORK' && !/^HTTP /.test(m);
+    c.errMsg = fromDb ? m : 'مش قادر أبعت دلوقتي. جرّب تاني بعد شوية.';
+    if (/لازم تدخل/.test(m)) clearAuthState();
+  }
+  c.sending = false;
+  render();
+}
+
+function supportCard() {
+  const c = state.chat || { unread: 0 };
+  return `<a class="support-card${c.unread ? ' new' : ''}" href="#/support">
+    <span class="support-ico">${ICON.support}</span>
+    <span class="support-body">
+      <span class="support-t">خدمة العملاء</span>
+      <span class="support-s">${c.unread ? 'فيه رد جديد من متجري' : 'كلّمني في أي وقت، والرد بيوصلك هنا'}</span>
+    </span>
+    ${c.unread ? '<span class="support-new">جديد</span>' : ''}
+    <span class="support-go">${ICON.arrow}</span>
+  </a>`;
+}
+
+function screenSupport() {
+  const a = state.auth, c = state.chat;
+  const logged = !!a.token;
+  const bubbles = c.items.map((m) => `<div class="bub ${m.mine ? 'me' : 'them'}">
+      <div class="bub-t">${m.mine ? 'إنت' : 'متجري'}${m.ts ? ' · ' + esc(chatClock(m.ts)) : ''}</div>
+      <div class="bub-b">${esc(m.body)}</div>
+    </div>`).join('');
+  return `<div class="sc">
+    <div class="backrow"><a href="#/account">${ICON.back}<span>حسابي</span></a></div>
+    <p class="eyebrow">تواصل</p>
+    <h2 class="h2">خدمة العملاء</h2>
+    <p class="lead">اكتب رسالتك، والرد بيوصلك هنا في نفس المحادثة.</p>
+    ${logged ? `
+      ${c.busy && !c.items.length ? '<p class="hint">بجيب الرسايل…</p>' : ''}
+      ${!c.busy && !c.items.length ? '<p class="note">مفيش رسايل لسه. ابدأ بجملة واحدة.</p>' : ''}
+      ${c.items.length ? `<div class="chat">${bubbles}</div>` : ''}
+      <form class="composer" onsubmit="return false">
+        <textarea class="input" rows="1" data-model="chat.text" placeholder="اكتب رسالتك…">${esc(c.text)}</textarea>
+        <button class="btn btn-gold" data-act="chat-send" ${c.sending || !String(c.text || '').trim() ? 'disabled' : ''}>${c.sending ? 'بيبعت…' : 'ابعت'}</button>
+      </form>
+      ${c.errMsg ? `<p class="error">${esc(c.errMsg)}</p>` : ''}
+      <p class="hint">الرسالة بتوصلني على طول، وأول ما أرد هتلاقي الرد هنا.</p>
+    ` : `
+      <div class="notice">عشان تكلّمني في الشات، سجّل دخولك برقمك. ولو مستعجل، الإيميل والواتساب تحت.</div>
+      <div class="actions"><a class="btn btn-gold" href="#/account">دخول أو حساب جديد</a></div>
+    `}
+    <h3 class="h3">تواصل مباشر</h3>
+    <div class="contact">
+      <a class="contact-row" href="${SUPPORT_WA}" target="_blank" rel="noopener">
+        <span class="contact-ico">${ICON.wa}</span>
+        <span class="contact-main"><span class="contact-k">واتساب</span><span class="contact-v" dir="ltr">${esc(SUPPORT_PHONE)}</span></span>
+        <span class="contact-go">${ICON.arrow}</span>
+      </a>
+      <a class="contact-row" href="mailto:${esc(SUPPORT_MAIL)}">
+        <span class="contact-ico">${ICON.mail}</span>
+        <span class="contact-main"><span class="contact-k">الإيميل</span><span class="contact-v" dir="ltr">${esc(SUPPORT_MAIL)}</span></span>
+        <span class="contact-go">${ICON.arrow}</span>
+      </a>
+    </div>
+  </div>`;
+}
+
 /* ---------- inputs ---------- */
 function setPath(path, value) {
   const parts = path.split('.');
@@ -1088,6 +1289,11 @@ function onInput(e) {
   if (!path) return;
   const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
   setPath(path, value);
+  if (path.indexOf('chat.') === 0) {
+    const b = document.querySelector('[data-act="chat-send"]');
+    if (b) b.disabled = !!state.chat.sending || !String(state.chat.text || '').trim();
+    if (e.target.tagName === 'TEXTAREA') { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 150) + 'px'; }
+  }
 }
 
 /* ---------- actions ---------- */
@@ -1271,6 +1477,7 @@ async function onClick(e) {
   if (act === 'copy') { e.preventDefault(); copyText(t.dataset.text || ''); const old = t.textContent; t.textContent = 'اتنسخ'; setTimeout(() => { t.textContent = old; }, 1200); return; }
   if (act === 'open') { state.view = id; render(); return; }
   if (act === 'notifs') { location.hash = '#/notifications'; if (state.route === '/notifications') render(); return; }
+  if (act === 'chat-send') { e.preventDefault(); await sendChat(); return; }
   if (act === 'open-work') { state.view = 'w:' + t.dataset.key; render(); return; }
   if (act === 'wv-full') { state.wvFull = true; render(); return; }
   if (act === 'wv-exit') { state.wvFull = false; render(); return; }
@@ -1403,6 +1610,7 @@ async function doAuth(kind) {
     writeAuth({ token: a.token, phone: a.userPhone });
     await loadMyOrders();
     await loadNotifs();
+    await loadChat();
     a.busy = false;
     if (a.pending) { a.pending = false; location.hash = '#/pay'; render(); return; }
     render();
@@ -1427,6 +1635,7 @@ function clearAuthState() {
   };
   writeAuth(null);
   state.notifs = { items: [], unread: 0, busy: false, err: '', loaded: false };
+  state.chat = { items: [], unread: 0, busy: false, err: '', loaded: false, text: '', sending: false, errMsg: '' };
 }
 
 async function signOut() {
@@ -1495,6 +1704,7 @@ function screenAccount() {
         <span class="acct-mail" dir="ltr">${esc(a.userPhone || '')}</span>
         <button class="copy" data-act="logout">خروج</button>
       </div>
+      ${supportCard()}
       ${myOrdersBlock()}
     </div>`;
   }
@@ -1523,6 +1733,7 @@ function screenAccount() {
       ${a.general ? `<span class="err">${esc(a.general)}</span>` : ''}
     </form>
     <p class="hint">بحسابك بتقدر تتابع طلباتك من أي موبايل، والسلة اللي في الجهاز ده بتفضل زي ما هي.</p>
+    ${supportCard()}
   </div>`;
 }
 
@@ -1538,7 +1749,7 @@ async function boot() {
   await loadAll();
   reconcileCart();
   route();
-  if (state.auth.token) { loadMyOrders().then(render); loadNotifs().then(render); }
+  if (state.auth.token) { loadMyOrders().then(render); loadNotifs().then(render); loadChat().then(render); }
 }
 boot();
 </script>
