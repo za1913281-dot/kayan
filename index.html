@@ -329,6 +329,18 @@ textarea.input{resize:vertical;line-height:1.85}
 .contact-v{font-size:13.5px;color:var(--ink);direction:ltr;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .contact-go{flex:0 0 auto;color:var(--ink-28);display:inline-flex}
 
+
+/* ---------- ألوان الكروت: كل كارت درجة غامقة مختلفة ---------- */
+.tone-1{--tint-a:#141B23;--tint-b:#0A0C0F;--tint-line:rgba(146,178,204,.26);--tint-glow:rgba(120,164,200,.18)}
+.tone-2{--tint-a:#1E1710;--tint-b:#0C0A08;--tint-line:rgba(200,169,106,.30);--tint-glow:rgba(200,169,106,.20)}
+.tone-3{--tint-a:#1E141A;--tint-b:#0B090C;--tint-line:rgba(196,148,170,.26);--tint-glow:rgba(184,126,156,.17)}
+.tone-4{--tint-a:#121C17;--tint-b:#090C0B;--tint-line:rgba(146,192,166,.26);--tint-glow:rgba(126,182,152,.17)}
+.tone-5{--tint-a:#1C1A0F;--tint-b:#0B0B08;--tint-line:rgba(198,186,124,.26);--tint-glow:rgba(196,180,116,.17)}
+.tone-6{--tint-a:#15152A;--tint-b:#0A0A0F;--tint-line:rgba(154,154,214,.28);--tint-glow:rgba(142,142,212,.18)}
+.svc{border-color:var(--tint-line,var(--hair));background:linear-gradient(168deg,var(--tint-a,#111113) 0%,var(--tint-b,#0B0B0D) 100%);box-shadow:inset 0 1px 0 rgba(242,237,230,.05)}
+.svc-art{background:radial-gradient(120% 100% at 50% 0%,var(--tint-glow,rgba(200,169,106,.10)),rgba(0,0,0,0) 64%);border-bottom-color:var(--tint-line,var(--hair))}
+.svc-detail{color:rgba(242,237,230,.58)}
+.cart-line,.order{border-color:var(--tint-line,var(--hair));background:linear-gradient(168deg,var(--tint-a,#111113) 0%,var(--tint-b,#0B0B0D) 100%)}
 </style>
 </head>
 <body>
@@ -483,6 +495,9 @@ const money = (n) => ar(Number(n || 0)) + ' ج';
 const digits = (v) => String(v || '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\D/g, '');
 const paragraphs = (body) => String(body || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 const artFor = (index) => ART[index] || ART[1];
+/* كل كارت واخد درجة لون مختلفة عن اللي جنبه واللي تحته */
+const TONES = 6;
+const toneFor = (i) => 'tone-' + ((((i | 0) % TONES) + TONES) % TONES + 1);
 const groupFor = (service) => GROUPS.find((g) => g.key === service.group_key) || GROUPS.find((g) => service.sort_order >= g.from && service.sort_order <= g.to) || { key: 'other', label: 'خدمات تانية', note: '' };
 const statusLabel = (s) => STATUS_LABELS[s] || s;
 
@@ -729,7 +744,7 @@ function screenServices() {
       <div class="svcs">${g.items.map((s) => {
         const line = state.cart.find((l) => l.id === s.id);
         const idx = state.services.indexOf(s) + 1;
-        return `<article class="svc">
+        return `<article class="svc ${toneFor(idx - 1)}">
           <span class="svc-art">${artFor(idx)}</span>
           <div class="svc-body">
             <h3 class="svc-name">${esc(s.name)}</h3>
@@ -782,8 +797,8 @@ function screenPay() {
   const cart = state.cart;
   const cartBlock = cart.length ? `
     <div class="cart">
-      ${cart.map((l) => `
-        <div class="cart-line">
+      ${cart.map((l, i) => `
+        <div class="cart-line ${toneFor(i)}">
           <div class="cart-line-main">${lineArt(l.name)}<span class="cart-line-name">${esc(l.name)}</span><span class="cart-line-price">${money(l.price * l.qty)}</span></div>
           <div class="cart-line-foot">
             <span class="qty"><button data-act="dec" data-id="${esc(l.id)}">−</button><span>${ar(l.qty)}</span><button data-act="inc" data-id="${esc(l.id)}">+</button></span>
@@ -1665,9 +1680,9 @@ async function loadMyOrders() {
   a.ordersBusy = false;
 }
 
-function orderCard(o) {
+function orderCard(o, i) {
   const items = Array.isArray(o.items) ? o.items : [];
-  return `<div class="order">
+  return `<div class="order ${toneFor(i || 0)}">
     <div class="order-top"><span class="order-code">طلب ${ar(o.code)}</span><span class="status" data-s="${esc(o.status)}">${statusLabel(o.status)}</span></div>
     ${items.length ? `<ul class="lines">${items.map((l) => `<li class="line"><span class="n">${esc(l.name)}${Number(l.qty) > 1 ? `<span class="line-qty"> × ${ar(l.qty)}</span>` : ''}</span><span class="line-price">${money(l.line_total)}</span></li>`).join('')}</ul>` : ''}
     <div class="order-total"><span>الإجمالي</span><b>${money(o.amount)}</b></div>
@@ -1690,7 +1705,7 @@ function myOrdersBlock() {
     ${a.ordersBusy && !list.length ? '<p class="hint">بجيب طلباتك…</p>' : ''}
     ${a.ordersErr === 'error' ? '<p class="hint">مش قادر أجيب طلباتك دلوقتي. جرّب تحديث الصفحة بعد شوية.</p>' : ''}
     ${!a.ordersBusy && !list.length && a.ordersErr !== 'error' ? '<p class="note">مفيش طلبات لسه. أول ما تطلب حاجة هتلاقيها هنا.</p>' : ''}
-    <div class="mine">${list.map(orderCard).join('')}</div>
+    <div class="mine">${list.map((o, i) => orderCard(o, i)).join('')}</div>
   </section>`;
 }
 
