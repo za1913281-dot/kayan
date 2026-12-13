@@ -674,12 +674,12 @@ async function sendNotif() {
   if (n.target === 'one' && !n.customer) { state.err = 'اختار العميل.'; render(); return; }
   n.busy = true; render();
   try {
-    await NOTIF_ADMIN_API.send({ customerId: n.target === 'one' ? n.customer : null, title: String(n.title || '').trim() || 'رسالة من متجري', text });
+    await NOTIF_ADMIN_API.send({ customerId: n.target === 'one' ? n.customer : null, title: String(n.title || '').trim(), text });
     n.text = '';
     n.done = n.target === 'all' ? 'الرسالة اتبعتت لكل العملاء.' : 'الرسالة اتبعتت للعميل.';
   } catch (e) {
     const m = String((e && e.message) || '');
-    state.err = m === 'NOT_WIRED' ? 'الإرسال لسه مش موصول بالداتابيز — محتاج اسم دالة الإرسال.' : 'مش قادر أبعت الرسالة. جرّب تاني.';
+    state.err = m && m !== 'NOT_WIRED' ? m : 'مش قادر أبعت الرسالة. جرّب تاني.';
   }
   n.busy = false;
   render();
