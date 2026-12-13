@@ -946,11 +946,11 @@ function wireFrame() {
   const fb = document.querySelector('[data-wv-fallback]');
   let done = false, bad = false;
   const fail = () => { bad = true; if (fb) fb.hidden = false; };
-  const ok = () => { done = true; if (!bad && fb) fb.hidden = true; };
+  const ok = () => { done = true; bad = false; clearTimeout(frameTimer); if (fb) fb.hidden = true; };
   f.addEventListener('load', ok);
   f.addEventListener('error', fail);
   clearTimeout(frameTimer);
-  frameTimer = setTimeout(() => { if (!done) fail(); }, 9000);
+  frameTimer = setTimeout(() => { if (!done) fail(); }, 20000);
   fetch(f.getAttribute('src'), { method: 'HEAD' }).then((r) => { if (!r.ok) fail(); }).catch(() => {});
 }
 
