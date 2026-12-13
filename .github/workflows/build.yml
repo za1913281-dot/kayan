@@ -34,19 +34,19 @@ jobs:
           done
 
       - name: Name the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk itqan.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk matgary.apk
 
       - name: Keep the APK as a run artifact
         uses: actions/upload-artifact@v4
         with:
-          name: itqan-apk
-          path: itqan.apk
+          name: matgary-apk
+          path: matgary.apk
           if-no-files-found: error
 
       - name: Attach the APK to a release so it has a plain download link
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "apk-${GITHUB_RUN_NUMBER}" itqan.apk \
-            --title "Itqan APK ${GITHUB_RUN_NUMBER}" \
-            --notes "Debug-signed Android APK for إتقان. Android will ask you to allow installs from this source the first time."
+          gh release create "apk-${GITHUB_RUN_NUMBER}" matgary.apk \
+            --title "Matgary APK ${GITHUB_RUN_NUMBER}" \
+            --notes "Debug-signed Android APK for متجري. Android will ask you to allow installs from this source the first time."
