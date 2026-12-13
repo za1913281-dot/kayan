@@ -687,6 +687,7 @@ async function sendNotif() {
 
 function notifsView() {
   const n = state.notif;
+  if (n.target === 'one' && !n.customer && state.customers.length) n.customer = state.customers[0].id;
   const opts = state.customers.map((c) => `<option value="${esc(c.id)}" ${n.customer === c.id ? 'selected' : ''}>${esc(c.phone)}</option>`).join('');
   return `
   <div class="card">
