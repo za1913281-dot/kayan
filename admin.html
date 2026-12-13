@@ -786,6 +786,10 @@ function onInput(e) {
   const path = el.dataset && el.dataset.model;
   if (!path) return;
   setPath(path, el.type === 'checkbox' ? el.checked : el.value);
+  if (path.indexOf('notif.') === 0) {
+    const b = document.querySelector('[data-act="send-notif"]');
+    if (b) b.disabled = !!state.notif.busy || !String(state.notif.text || '').trim();
+  }
 }
 
 async function onClick(e) {
