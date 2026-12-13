@@ -707,7 +707,7 @@ function notifsView() {
       <textarea class="input" data-model="notif.text" rows="4" placeholder="اكتب الرسالة اللي هتوصل للعميل جوه التطبيق">${esc(n.text)}</textarea>
     </label>
     <div class="row-tight" style="margin-top:14px">
-      <button class="btn btn-gold" data-act="send-notif" ${n.busy || !n.text.trim() ? 'disabled' : ''}>${n.busy ? 'بيبعت…' : (n.target === 'all' ? 'ابعت لكل العملاء' : 'ابعت للعميل')}</button>
+      <button class="btn btn-gold" data-act="send-notif" ${n.busy ? 'disabled' : ''}>${n.busy ? 'بيبعت…' : (n.target === 'all' ? 'ابعت لكل العملاء' : 'ابعت للعميل')}</button>
     </div>
     ${n.done ? `<p class="ok-msg" style="margin-top:12px">${esc(n.done)}</p>` : ''}
     <p class="muted" style="margin-top:12px">الرسالة بتظهر في التطبيق عند العميل في جرس الإشعارات، مش على شاشة الموبايل.</p>
