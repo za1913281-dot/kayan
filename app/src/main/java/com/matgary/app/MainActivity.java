@@ -93,7 +93,9 @@ public class MainActivity extends Activity {
         });
 
         setContentView(web);
-        web.loadUrl(START_URL);
+        // Always fetch the current build: the page itself is cached for ten minutes otherwise,
+        // so an update would not show up until the cache expired.
+        web.loadUrl(START_URL + "?t=" + System.currentTimeMillis());
     }
 
     @Override
