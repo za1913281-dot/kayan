@@ -609,7 +609,6 @@ function screenAbout() {
       <a class="btn btn-gold" href="#/services">شوف الخدمات</a>
       <a class="btn btn-ghost" href="#/projects">شوف شغلي</a>
     </div>
-    <p class="admin-line"><a class="admin-link" href="#/admin">دخول الإدارة</a></p>
   </div>`;
 }
 
@@ -924,7 +923,6 @@ function currentScreen() {
   if (state.route === '/services') return screenServices();
   if (state.route === '/pay') return screenPay();
   if (state.route === '/account') return screenAccount();
-  if (state.route === '/admin') return screenAdmin();
   if (state.route === '/notifications') return screenNotifs();
   return screenAbout();
 }
