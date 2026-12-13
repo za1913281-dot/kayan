@@ -50,6 +50,19 @@ a{color:inherit}
 button{font-family:inherit;font-weight:inherit}
 h1,h2,h3,h4,p{margin:0}
 .hdr{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:7px;padding:26px 24px 18px}
+.bell{position:absolute;top:20px;inset-inline-start:18px;appearance:none;background:none;border:0;padding:8px;color:var(--ink-45);cursor:pointer;display:inline-flex;border-radius:999px}
+.bell.on{color:var(--gold)}
+.bell-dot{position:absolute;top:2px;inset-inline-start:2px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--gold);color:#0A0A0B;font-size:9.5px;font-weight:500;line-height:16px;text-align:center}
+.nlist{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.nitem{display:block;border:1px solid var(--hair);border-radius:16px;padding:14px 16px;background:rgba(255,255,255,.014)}
+.nitem.new{border-color:var(--gold-line);background:rgba(200,169,106,.05)}
+.nitem-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px}
+.nitem-title{font-size:14px}
+.nitem-dot{width:6px;height:6px;border-radius:999px;background:var(--gold);flex:0 0 auto}
+.nitem-body{font-size:12.5px;line-height:1.95;color:var(--ink-70);margin:0;white-space:pre-wrap}
+.nitem-date{font-size:10.5px;color:var(--ink-45);letter-spacing:.04em}
+.backrow{display:flex;align-items:center;gap:6px;color:var(--ink-45);font-size:12px;margin-bottom:2px}
+.backrow a{display:inline-flex;align-items:center;gap:4px}
 .wm{font-size:27px;font-weight:300;line-height:1.2;letter-spacing:.01em;color:var(--ink)}
 .wm-rule{width:34px;height:1px;background:var(--gold);opacity:.85}
 .wm-sub{font-size:9.5px;font-weight:400;letter-spacing:.34em;color:var(--ink-45);text-transform:uppercase}
@@ -423,6 +436,7 @@ const state = {
   session: null,
   view: null,
   wvFull: false,
+  notifs: { items: [], unread: 0, busy: false, err: '', loaded: false },
   order: { name: '', phone: '', note: '', wallet: 'vodafone', ref: '', busy: false, err: '', done: null, proofName: '' },
   track: { code: '', phone: '', order: null, lines: [], busy: false, err: '', empty: false },
   auth: { mode: 'signin', phone: '', pass: '', busy: false, errPhone: '', errPass: '', general: '', notice: '', token: '', userPhone: '', orders: [], ordersBusy: false, ordersErr: '', pending: false, loaded: false },
@@ -512,6 +526,8 @@ const cartTotal = () => state.cart.reduce((s, l) => s + l.price * l.qty, 0);
 const serviceIndex = (name) => { const i = state.services.findIndex((s) => s.name === name); return i < 0 ? 0 : i + 1; };
 
 const ICON = {
+  bell: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8.6a6 6 0 1 0-12 0c0 5-2 6.4-2 6.4h16s-2-1.4-2-6.4"/><path d="M10.4 19a1.8 1.8 0 0 0 3.2 0"/></svg>',
+  back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
   about: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.2" r="3.6"/><path d="M4.9 20.2c0-3.7 3.2-6.2 7.1-6.2s7.1 2.5 7.1 6.2"/></svg>',
   work: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.8" y="3.8" width="6.6" height="6.6" rx="1.4"/><rect x="13.6" y="3.8" width="6.6" height="6.6" rx="1.4"/><rect x="3.8" y="13.6" width="6.6" height="6.6" rx="1.4"/><rect x="13.6" y="13.6" width="6.6" height="6.6" rx="1.4"/></svg>',
   services: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h9"/></svg>',
@@ -562,6 +578,7 @@ function shell(inner, opts) {
   const route = state.route;
   return `
   <header class="hdr">
+    ${state.auth.token ? `<button class="bell${state.notifs.unread ? ' on' : ''}" data-act="notifs" aria-label="الإشعارات">${ICON.bell}${state.notifs.unread ? `<span class="bell-dot">${ar(state.notifs.unread > 9 ? 9 : state.notifs.unread)}${state.notifs.unread > 9 ? '+' : ''}</span>` : ''}</button>` : ''}
     <div class="wm">${APP_NAME}</div>
     <div class="wm-rule"></div>
     <div class="wm-sub">${APP_LATIN}</div>
@@ -908,6 +925,7 @@ function currentScreen() {
   if (state.route === '/pay') return screenPay();
   if (state.route === '/account') return screenAccount();
   if (state.route === '/admin') return screenAdmin();
+  if (state.route === '/notifications') return screenNotifs();
   return screenAbout();
 }
 
@@ -928,11 +946,11 @@ function wireFrame() {
   const fb = document.querySelector('[data-wv-fallback]');
   let done = false, bad = false;
   const fail = () => { bad = true; if (fb) fb.hidden = false; };
-  const ok = () => { done = true; bad = false; clearTimeout(frameTimer); if (fb) fb.hidden = true; };
+  const ok = () => { done = true; if (!bad && fb) fb.hidden = true; };
   f.addEventListener('load', ok);
   f.addEventListener('error', fail);
   clearTimeout(frameTimer);
-  frameTimer = setTimeout(() => { if (!done) fail(); }, 20000);
+  frameTimer = setTimeout(() => { if (!done) fail(); }, 9000);
   fetch(f.getAttribute('src'), { method: 'HEAD' }).then((r) => { if (!r.ok) fail(); }).catch(() => {});
 }
 
@@ -940,7 +958,102 @@ function route() {
   const raw = (location.hash || '#/').replace(/^#/, '');
   state.route = raw === '' ? '/' : raw;
   if (state.route !== '/projects') state.view = null;
+  if (state.route === '/notifications') setTimeout(markNotifsRead, 400);
   render();
+}
+
+/* ---------- إشعارات: كل نداءات الداتابيز هنا ---------- */
+const NOTIF_API = {
+  listRpc: 'my_notifications',
+  readRpc: 'mark_all_notifications_read',
+  countRpc: 'unread_notifications_count',
+  async list(token) {
+    if (!this.listRpc) return [];
+    const rows = await api('/rest/v1/rpc/' + this.listRpc, { method: 'POST', body: { p_token: token } });
+    return Array.isArray(rows) ? rows : [];
+  },
+  async markAll(token) {
+    if (!this.readRpc) return;
+    await api('/rest/v1/rpc/' + this.readRpc, { method: 'POST', body: { p_token: token } });
+  },
+  async count(token) {
+    if (!this.countRpc) return 0;
+    const n = await api('/rest/v1/rpc/' + this.countRpc, { method: 'POST', body: { p_token: token } });
+    return Number(n) || 0;
+  }
+};
+
+function notifDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return ar(p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' · ' + p(d.getHours()) + ':' + p(d.getMinutes()));
+}
+
+function normNotif(r) {
+  const id = r.id || r.notification_id || r.nid || '';
+  const title = r.title || r.subject || 'إشعار';
+  const body = r.body || r.message || r.text || r.content || '';
+  const ts = r.created_at || r.ts || r.sent_at || '';
+  const read = r.is_read === true || r.read === true || !!r.read_at;
+  return { id: String(id), title, body, ts, read };
+}
+
+async function loadNotifs() {
+  const a = state.auth, n = state.notifs;
+  if (!a.token) { n.items = []; n.unread = 0; n.loaded = false; return; }
+  n.busy = true;
+  try {
+    const rows = await NOTIF_API.list(a.token);
+    n.items = rows.map(normNotif);
+    n.unread = n.items.filter((x) => !x.read).length;
+    n.err = '';
+  } catch (e) {
+    const m = String((e && e.message) || '');
+    if (/لازم تدخل/.test(m)) { clearAuthState(); return; }
+    n.err = 'error';
+  }
+  n.busy = false;
+  n.loaded = true;
+}
+
+async function markNotifsRead() {
+  const a = state.auth, n = state.notifs;
+  if (!a.token || !n.unread) return;
+  n.items = n.items.map((x) => ({ ...x, read: true }));
+  n.unread = 0;
+  render();
+  try { await NOTIF_API.markAll(a.token); } catch (e) {}
+}
+
+function screenNotifs() {
+  const n = state.notifs;
+  if (!state.auth.token) {
+    return `<div class="sc">
+      <p class="eyebrow">إشعارات</p>
+      <h2 class="h2">الإشعارات</h2>
+      <p class="lead">سجّل دخولك برقمك عشان تشوف إشعاراتك.</p>
+      <div class="actions"><a class="btn btn-gold" href="#/account">دخول أو حساب جديد</a></div>
+    </div>`;
+  }
+  const rows = n.items.map((x) => `
+    <div class="nitem ${x.read ? '' : 'new'}">
+      <div class="nitem-top">
+        <span class="nitem-title">${esc(x.title)}</span>
+        ${x.read ? '' : '<span class="nitem-dot"></span>'}
+      </div>
+      ${x.body ? `<p class="nitem-body">${esc(x.body)}</p>` : ''}
+      ${x.ts ? `<div class="nitem-date">${esc(notifDate(x.ts))}</div>` : ''}
+    </div>`).join('');
+  return `<div class="sc">
+    <div class="backrow"><a href="#/account">${ICON.back}<span>حسابي</span></a></div>
+    <p class="eyebrow">إشعارات</p>
+    <h2 class="h2">الإشعارات</h2>
+    ${n.busy && !n.items.length ? '<p class="lead">بجيب الإشعارات…</p>' : ''}
+    ${!n.busy && !n.items.length ? '<p class="lead">مفيش إشعارات لسه. أول ما يوصلك حاجة هتلاقيها هنا.</p>' : ''}
+    ${n.items.length ? `<div class="nlist">${rows}</div>` : ''}
+  </div>`;
 }
 
 /* ---------- inputs ---------- */
@@ -1159,6 +1272,7 @@ async function onClick(e) {
 
   if (act === 'copy') { e.preventDefault(); copyText(t.dataset.text || ''); const old = t.textContent; t.textContent = 'اتنسخ'; setTimeout(() => { t.textContent = old; }, 1200); return; }
   if (act === 'open') { state.view = id; render(); return; }
+  if (act === 'notifs') { location.hash = '#/notifications'; if (state.route === '/notifications') render(); return; }
   if (act === 'open-work') { state.view = 'w:' + t.dataset.key; render(); return; }
   if (act === 'wv-full') { state.wvFull = true; render(); return; }
   if (act === 'wv-exit') { state.wvFull = false; render(); return; }
@@ -1290,6 +1404,7 @@ async function doAuth(kind) {
     a.pass = '';
     writeAuth({ token: a.token, phone: a.userPhone });
     await loadMyOrders();
+    await loadNotifs();
     a.busy = false;
     if (a.pending) { a.pending = false; location.hash = '#/pay'; render(); return; }
     render();
@@ -1313,6 +1428,7 @@ function clearAuthState() {
     token: '', userPhone: '', orders: [], ordersBusy: false, ordersErr: '', pending: false, loaded: false
   };
   writeAuth(null);
+  state.notifs = { items: [], unread: 0, busy: false, err: '', loaded: false };
 }
 
 async function signOut() {
@@ -1424,7 +1540,7 @@ async function boot() {
   await loadAll();
   reconcileCart();
   route();
-  if (state.auth.token) loadMyOrders().then(render);
+  if (state.auth.token) { loadMyOrders().then(render); loadNotifs().then(render); }
 }
 boot();
 </script>

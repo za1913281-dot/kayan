@@ -70,6 +70,7 @@ textarea.input{resize:vertical;min-height:90px;line-height:1.9}
   transition:color .2s,border-color .2s,background .2s;
 }
 .tab[data-on="true"]{color:var(--gold);border-color:var(--gold-line);background:rgba(200,169,106,.09)}
+.btn[data-on="true"]{color:var(--gold);border-color:var(--gold-line);background:rgba(200,169,106,.09)}
 h3.sec{font-size:13px;font-weight:400;color:var(--ink-45);letter-spacing:.08em;margin:0 0 14px}
 
 /* cards */
@@ -138,7 +139,7 @@ const GROUPS = [
 ];
 const TABS = [
   { key: 'orders', label: 'الطلبات' }, { key: 'services', label: 'الخدمات' },
-  { key: 'about', label: 'النبذة' }, { key: 'projects', label: 'معرض المشاريع' }, { key: 'customers', label: 'العملاء' }
+  { key: 'about', label: 'النبذة' }, { key: 'projects', label: 'معرض المشاريع' }, { key: 'customers', label: 'العملاء' }, { key: 'notifs', label: 'الإشعارات' }
 ];
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -160,6 +161,7 @@ const state = {
   login: { email: OWNER_EMAIL, pass: '', busy: false, err: '' },
   orders: [], ordersBusy: false, openId: null, lines: [], proofUrl: '', rejectFor: null, rejectText: '',
   services: [], about: null, projects: [], customers: [],
+  notif: { target: 'all', customer: '', title: 'رسالة من متجري', text: '', busy: false, done: '' },
   busy: false, msg: '', err: ''
 };
 
@@ -276,6 +278,10 @@ async function loadProjects() {
   catch (e) { state.err = 'مش قادر أجيب المشاريع.'; }
 }
 async function loadCustomers() {
+  try {
+    state.customers = await api('/rest/v1/rpc/admin_list_customers', { method: 'POST', body: {} }) || [];
+    return;
+  } catch (e) {}
   try { state.customers = await api('/rest/v1/customers?select=id,phone,created_at&order=created_at.desc') || []; }
   catch (e) { state.err = 'مش قادر أجيب العملاء. تأكد إن صلاحية قراءة العملاء اتعملت.'; }
 }
@@ -645,8 +651,71 @@ function customersView() {
   }).join('');
 }
 
+/* ---------- إشعارات: كل نداءات الداتابيز هنا ---------- */
+const NOTIF_ADMIN_API = {
+  oneRpc: 'admin_send_notification',
+  allRpc: 'admin_broadcast_notification',
+  customersRpc: 'admin_list_customers',
+  async send(payload) {
+    const rpc = payload.customerId ? this.oneRpc : this.allRpc;
+    const body = payload.customerId
+      ? { p_customer_id: payload.customerId, p_title: payload.title, p_body: payload.text }
+      : { p_title: payload.title, p_body: payload.text };
+    return api('/rest/v1/rpc/' + rpc, { method: 'POST', body });
+  }
+};
+
+async function sendNotif() {
+  const n = state.notif;
+  const text = String(n.text || '').trim();
+  state.err = ''; state.msg = ''; n.done = '';
+  if (text.length < 2) { state.err = 'اكتب نص الرسالة الأول.'; render(); return; }
+  if (!String(n.title || '').trim()) { state.err = 'اكتب عنوان الرسالة.'; render(); return; }
+  if (n.target === 'one' && !n.customer) { state.err = 'اختار العميل.'; render(); return; }
+  n.busy = true; render();
+  try {
+    await NOTIF_ADMIN_API.send({ customerId: n.target === 'one' ? n.customer : null, title: String(n.title || '').trim() || 'رسالة من متجري', text });
+    n.text = '';
+    n.done = n.target === 'all' ? 'الرسالة اتبعتت لكل العملاء.' : 'الرسالة اتبعتت للعميل.';
+  } catch (e) {
+    const m = String((e && e.message) || '');
+    state.err = m === 'NOT_WIRED' ? 'الإرسال لسه مش موصول بالداتابيز — محتاج اسم دالة الإرسال.' : 'مش قادر أبعت الرسالة. جرّب تاني.';
+  }
+  n.busy = false;
+  render();
+}
+
+function notifsView() {
+  const n = state.notif;
+  const opts = state.customers.map((c) => `<option value="${esc(c.id)}" ${n.customer === c.id ? 'selected' : ''}>${esc(c.phone)}</option>`).join('');
+  return `
+  <div class="card">
+    <div class="muted" style="margin-bottom:10px">لمين الرسالة؟</div>
+    <div class="row-tight" style="margin-bottom:14px">
+      <button class="btn btn-sm" data-act="notif-target" data-key="all" data-on="${n.target === 'all'}">كل العملاء</button>
+      <button class="btn btn-sm" data-act="notif-target" data-key="one" data-on="${n.target === 'one'}">عميل واحد</button>
+    </div>
+    ${n.target === 'one' ? (state.customers.length
+      ? `<label class="field"><span>العميل</span><select class="input" data-model="notif.customer">${opts}</select></label>`
+      : '<div class="empty">مفيش عملاء مسجلين لسه.</div>') : ''}
+    <label class="field" style="margin-top:12px">
+      <span>العنوان</span>
+      <input class="input" data-model="notif.title" value="${esc(n.title)}" placeholder="عنوان قصير" />
+    </label>
+    <label class="field" style="margin-top:12px">
+      <span>نص الرسالة</span>
+      <textarea class="input" data-model="notif.text" rows="4" placeholder="اكتب الرسالة اللي هتوصل للعميل جوه التطبيق">${esc(n.text)}</textarea>
+    </label>
+    <div class="row-tight" style="margin-top:14px">
+      <button class="btn btn-gold" data-act="send-notif" ${n.busy || !n.text.trim() ? 'disabled' : ''}>${n.busy ? 'بيبعت…' : (n.target === 'all' ? 'ابعت لكل العملاء' : 'ابعت للعميل')}</button>
+    </div>
+    ${n.done ? `<p class="ok-msg" style="margin-top:12px">${esc(n.done)}</p>` : ''}
+    <p class="muted" style="margin-top:12px">الرسالة بتظهر في التطبيق عند العميل في جرس الإشعارات، مش على شاشة الموبايل.</p>
+  </div>`;
+}
+
 function screenApp() {
-  const views = { orders: ordersView, services: servicesView, about: aboutView, projects: projectsView, customers: customersView };
+  const views = { orders: ordersView, services: servicesView, about: aboutView, projects: projectsView, customers: customersView, notifs: notifsView };
   const body = views[state.tab] ? views[state.tab]() : '';
   return `<div class="shell">
     <aside class="side">
@@ -725,6 +794,8 @@ async function onClick(e) {
   const act = t.dataset.act;
   const id = t.dataset.id;
 
+  if (act === 'notif-target') { state.notif.target = t.dataset.key; state.notif.done = ''; render(); return; }
+  if (act === 'send-notif') { sendNotif(); return; }
   if (act === 'login') { login(); return; }
   if (act === 'logout') { logout(); return; }
   if (act === 'tab') { state.tab = t.dataset.key; state.openId = null; state.msg = ''; state.err = ''; render(); return; }
