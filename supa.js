@@ -244,15 +244,18 @@ async function supaNotifs(audience) {
 }
 
 async function supaNotifsAdmin() {
-  const rows = await supaAuthCall('/rest/v1/notifications?select=id,audience,body,sent_by,created_at&order=created_at.desc&limit=50');
+  const rows = await supaAuthCall('/rest/v1/notifications?select=id,audience,body,sent_by,created_at,recipient_phone,recipient_driver,recipient_label&order=created_at.desc&limit=50');
   return Array.isArray(rows) ? rows : null;
 }
 
-async function supaSendNotif(audience, body) {
+async function supaSendNotif(audience, body, phone, driverId, label) {
   const s = (typeof supaSession === 'function') ? supaSession() : null;
+  const row = { audience: audience, body: String(body || '').trim(), sent_by: (s && s.email) || 'admin' };
+  if (phone) row.recipient_phone = String(phone).replace(/[^0-9]/g, '');
+  if (driverId) row.recipient_driver = driverId;
+  if (label) row.recipient_label = label;
   const r = await supaAuthCall('/rest/v1/notifications', {
-    method: 'POST', headers: { Prefer: 'return=minimal' },
-    body: { audience: audience, body: String(body || '').trim(), sent_by: (s && s.email) || 'admin' }
+    method: 'POST', headers: { Prefer: 'return=minimal' }, body: row
   });
   return r !== null;
 }
