@@ -73,6 +73,9 @@ const DEFAULT_PRODUCTS = [
 const STATUS = {
   new: { label: 'تم الإرسال', cls: 'new' },
   accepted: { label: 'اتقبل', cls: 'accepted' },
+  assigned: { label: 'اتسند لمندوب', cls: 'accepted' },
+  queued: { label: 'في الطابور', cls: 'new' },
+  picked: { label: 'مع المندوب', cls: 'accepted' },
   delivered: { label: 'اتسلّم', cls: 'delivered' },
   rejected: { label: 'اترفض', cls: 'rejected' }
 };
