@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>تحميل تطبيق كشري هند</title>
+<style>
+  body{margin:0;background:#faf3e6;color:#17130f;font-family:Tahoma,system-ui,sans-serif;padding:24px;text-align:center}
+  .card{max-width:420px;margin:40px auto;background:#fff;border:1px solid #e9ddc9;border-radius:16px;padding:20px}
+  h1{font-size:18px;margin:0 0 8px}
+  p{font-size:13px;color:#7b6f63;line-height:1.8;margin:0 0 16px}
+  a.btn{display:block;background:#17130f;color:#fff;text-decoration:none;border-radius:12px;padding:14px;font-weight:700;font-size:15px}
+  .muted{font-size:12px;color:#8a7d70;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>تطبيق كشري هند</h1>
+  <p id="msg">بنجهّز الملف…</p>
+  <a class="btn" id="dl" style="display:none" download>حمّل ملف APK</a>
+  <div class="muted" id="size"></div>
+</div>
+<script>
+const APPS = {
+  customer: { name: 'كشري هند', file: 'kayan-customer.apk', parts: 6, prefix: 'customer' },
+  admin:    { name: 'لوحة الإدارة', file: 'kayan-admin.apk', parts: 6, prefix: 'admin' },
+  driver:   { name: 'خدمة التوصيل', file: 'kayan-driver.apk', parts: 6, prefix: 'driver' }
+};
+const key = new URLSearchParams(location.search).get('app') || 'customer';
+const cfg = APPS[key] || APPS.customer;
+(async function () {
+  try {
+    let b64 = '';
+    for (let i = 1; i <= cfg.parts; i++) {
+      const r = await fetch(cfg.prefix + '.part' + i + '.txt', { cache: 'no-store' });
+      if (!r.ok) throw new Error('part ' + i + ' ' + r.status);
+      b64 += (await r.text()).trim();
+    }
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const blob = new Blob([bytes], { type: 'application/vnd.android.package-archive' });
+    const a = document.getElementById('dl');
+    a.href = URL.createObjectURL(blob);
+    a.setAttribute('download', cfg.file);
+    a.style.display = 'block';
+    a.textContent = 'حمّل ' + cfg.name + ' (APK)';
+    document.getElementById('msg').textContent = 'الملف جاهز — دوس الزرار تحت. لو المتصفح قال إن التحميل خطر، اختار «تحميل على أي حال» لأنه تطبيق مش من المتجر.';
+    document.getElementById('size').textContent = 'الحجم: ' + (bytes.length / 1048576).toFixed(2) + ' ميجا';
+  } catch (e) {
+    document.getElementById('msg').textContent = 'مش قادر أجهّز الملف دلوقتي، جرّب تحدّث الصفحة.';
+  }
+})();
+</script>
+</body>
+</html>
