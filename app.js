@@ -128,11 +128,21 @@ function ratingLine(pid) {
 }
 
 /* ===== سلة ===== */
+
+/* الإتاحة بتتقرا من التخزين مباشرة عشان تتغير فورًا من لوحة الإدارة */
+function prodAvailable(id) {
+  try {
+    const list = read(K.products, DEFAULT_PRODUCTS);
+    const p = list.find((x) => x.id === id);
+    return !(p && p.available === false);
+  } catch (e) { return true; }
+}
+
 function cartLines() {
   return Object.keys(cart).map((id) => {
     const p = products.find((x) => x.id === id);
     return p ? { p, qty: cart[id] } : null;
-  }).filter((l) => l && l.p.available !== false);
+  }).filter((l) => l && prodAvailable(l.p.id));
 }
 const cartCount = () => cartLines().reduce((s, l) => s + l.qty, 0);
 const cartTotal = () => cartLines().reduce((s, l) => s + l.qty * l.p.price, 0);
@@ -147,7 +157,7 @@ function renderCartBar() {
 }
 function addToCart(id, qty) {
   const prod = products.find((x) => x.id === id);
-  if (!prod || prod.available === false) { toast('الصنف مش متاح دلوقتي'); return; }
+  if (!prod || !prodAvailable(id)) { toast('الصنف مش متاح دلوقتي'); return; }
   cart[id] = (cart[id] || 0) + (qty || 1);
   write(K.cart, cart);
   renderCartBar();
@@ -156,7 +166,7 @@ function addToCart(id, qty) {
 
 /* ===== منتجات ===== */
 function catCount(id) {
-  return products.filter((p) => p.cat === id && p.available !== false).length;
+  return products.filter((p) => p.cat === id && prodAvailable(p.id)).length;
 }
 
 function renderHome() {
@@ -175,7 +185,7 @@ function renderHome() {
 
 function renderCategory() {
   const cat = CATEGORIES.find((c) => c.id === state.cat) || CATEGORIES[0];
-  const items = products.filter((p) => p.cat === cat.id && p.available !== false);
+  const items = products.filter((p) => p.cat === cat.id && prodAvailable(p.id));
   const page = $('#page-category');
   page.innerHTML = `
     <button class="backbtn" data-go="home">
