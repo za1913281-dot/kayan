@@ -1,7 +1,7 @@
 {
   "id": "./admin-app.html",
-  "name": "كشري هند · الإدارة",
-  "short_name": "إدارة كشري",
+  "name": "لوحة الإدارة",
+  "short_name": "لوحة الإدارة",
   "description": "لوحة إدارة كشري هند",
   "lang": "ar",
   "dir": "rtl",
