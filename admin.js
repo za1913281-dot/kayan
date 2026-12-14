@@ -317,7 +317,10 @@ async function admCreateProduct() {
     method: 'POST', headers: { Prefer: 'return=representation' },
     body: { category: cat, name: name, price: price, image_url: imageUrl, available: true, sort_order: 500 }
   });
-  if (!Array.isArray(rows) || !rows.length) { toast('مش قادر أضيف الصنف'); return; }
+  if (!Array.isArray(rows) || !rows.length) {
+    toast('مش قادر أضيف الصنف — جرّب تاني، ولو الجلسة خلصت هتتجدد لوحدها');
+    return;
+  }
   admNewFor = null;
   await admLoadProductsRemote();
   if (typeof supaSyncProducts === 'function') supaSyncProducts();
@@ -434,7 +437,12 @@ function admNewProductForm(cat) {
       <option value="">اختار القسم…</option>
       ${(typeof CATEGORIES !== 'undefined' ? CATEGORIES : []).map((c) => `<option value="${esc(c.id)}" ${c.id === cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
     </select></div>
-    <div class="field"><label class="mini ghost" for="npImg">صورة (اختياري)</label><input id="npImg" type="file" accept="image/*" style="display:none" /></div>
+    <div class="field">
+      <label class="mini ghost" for="npImg" style="display:inline-block">صورة (اختياري)</label>
+      <input id="npImg" type="file" accept="image/*" style="display:none" />
+      <div id="npImgName" class="ad-sub">مفيش صورة مختارة</div>
+      <img id="npImgPreview" alt="" style="display:none;width:76px;height:76px;object-fit:cover;border-radius:10px;margin-top:6px;border:1px solid #e9ddc9" />
+    </div>
     <div class="ad-actions">
       <button class="mini ok" id="npSave">أضف الصنف</button>
       <button class="mini ghost" id="npCancel">إلغاء</button>
@@ -803,6 +811,16 @@ function renderAdminApp() {
   if (addSec) addSec.addEventListener('click', () => { admNewFor = admNewFor === '__pick' ? null : '__pick'; renderAdminApp(); });
   const npCancel = $('#npCancel');
   if (npCancel) npCancel.addEventListener('click', () => { admNewFor = null; renderAdminApp(); });
+  const npImg = $('#npImg');
+  if (npImg) npImg.addEventListener('change', () => {
+    const f = npImg.files && npImg.files[0];
+    const nameEl = $('#npImgName');
+    const prev = $('#npImgPreview');
+    if (!f) { if (nameEl) nameEl.textContent = 'مفيش صورة مختارة'; if (prev) prev.style.display = 'none'; return; }
+    if (nameEl) nameEl.textContent = 'الصورة اتظبطت: ' + f.name;
+    const url = URL.createObjectURL(f);
+    if (prev) { prev.src = url; prev.style.display = 'block'; }
+  });
   const npSave = $('#npSave');
   if (npSave) npSave.addEventListener('click', () => admCreateProduct());
   $$('#page-admin [data-adm-save-cat]').forEach((b) => b.addEventListener('click', () => admSaveSection(b.dataset.admSaveCat)));
