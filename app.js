@@ -129,13 +129,25 @@ function ratingLine(pid) {
 
 /* ===== سلة ===== */
 
-/* الإتاحة بتتقرا من التخزين مباشرة عشان تتغير فورًا من لوحة الإدارة */
+/* الإتاحة في مفتاح صغير لوحده — عشان مفتاح الإتاحة مايكتبش مصفوفة المنتجات (بالصور) كلها */
+const AVAIL_KEY = 'kh_avail';
+function availMap() { try { const v = localStorage.getItem(AVAIL_KEY); return v ? JSON.parse(v) : {}; } catch (e) { return {}; } }
 function prodAvailable(id) {
   try {
+    const m = availMap();
+    if (Object.prototype.hasOwnProperty.call(m, id)) return m[id] !== false;
     const list = read(K.products, DEFAULT_PRODUCTS);
     const p = list.find((x) => x.id === id);
     return !(p && p.available === false);
   } catch (e) { return true; }
+}
+function setProductAvailable(id, val) {
+  const m = availMap();
+  m[id] = !!val;
+  try { localStorage.setItem(AVAIL_KEY, JSON.stringify(m)); } catch (e) { return false; }
+  const p = products.find((x) => x.id === id);
+  if (p) p.available = !!val;
+  return true;
 }
 
 function cartLines() {
