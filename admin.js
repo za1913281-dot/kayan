@@ -66,6 +66,30 @@ function admTime(ts) {
   catch (e) { return ''; }
 }
 
+
+/* ===== تقييمات المناديب ===== */
+function admDriverStats(driverId) {
+  const list = (typeof orders !== 'undefined' ? orders : []);
+  const mine = list.filter((o) => o.driverId === driverId);
+  const delivered = mine.filter((o) => o.status === 'delivered');
+  const active = mine.filter((o) => o.status === 'accepted');
+  const rated = delivered.filter((o) => o.driverRating && o.driverRating.stars);
+  const avg = rated.length ? (rated.reduce((a, o) => a + Number(o.driverRating.stars), 0) / rated.length) : null;
+  return {
+    delivered: delivered.length,
+    active: active.length,
+    ratings: rated.length,
+    avg,
+    comments: rated.filter((o) => o.driverRating.comment).sort((a, b) => (b.driverRating.ts || 0) - (a.driverRating.ts || 0)).slice(0, 5)
+      .map((o) => ({ stars: o.driverRating.stars, text: o.driverRating.comment, code: o.code, ts: o.driverRating.ts }))
+  };
+}
+function admStars(n) { return '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n)); }
+function admRatingLine(st) {
+  if (!st.ratings) return 'لسه مفيش تقييم';
+  return admStars(st.avg) + ' ' + st.avg.toFixed(1) + ' (' + ar(st.ratings) + ' تقييم)';
+}
+
 /* ---------- أدوات واجهة ---------- */
 const ADM_TILES = [
   { id: 'orders', t: 'الطلبات', s: 'قبول · رفض · تسليم', ic: 'M6 6h15l-1.5 9h-12z M6 6 5 3H2 M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2' },
@@ -132,6 +156,10 @@ function admOrders() {
           ${o.status === 'new' ? `<button class="mini ok" data-adm-act="accept" data-id="${esc(o.id)}">اقبل</button><button class="mini bad" data-adm-act="reject" data-id="${esc(o.id)}">ارفض</button>` : ''}
           ${o.status === 'accepted' ? `<button class="mini blue" data-adm-act="deliver" data-id="${esc(o.id)}">اتسلّم</button>` : ''}
           <button class="mini ghost" data-adm-chat="${esc(o.phone)}">كلّمه</button>
+          ${o.status !== 'delivered' && o.status !== 'rejected' ? `<select class="input ad-in" data-adm-assign="${esc(o.id)}" style="padding:5px 7px;font-size:11.5px">
+            <option value="">إسناد مندوب…</option>
+            ${admDriversList().filter((d) => d.active !== false).map((d) => `<option value="${esc(d.id)}" ${o.driverId === d.id ? 'selected' : ''}>${esc(d.name || d.phone)}</option>`).join('')}
+          </select>` : ''}
         </div>
       </div>`).join('') : admEmpty('مفيش طلبات لسه', 'أول ما عميل يعمل أوردر هيظهر هنا على طول.')}`;
 }
@@ -208,20 +236,28 @@ function admDriversScreen() {
   return `
     ${admHead('المناديب')}
     <button class="btn" id="admAddDriver" style="width:100%;margin-bottom:12px">+ إضافة مندوب</button>
-    ${list.length ? list.map((d) => `
+    ${list.length ? list.map((d) => {
+      const st = admDriverStats(d.id);
+      return `
       <div class="ad-card">
-        <div class="ad-drv">
-          <span class="ad-ava">${esc((d.name || 'م').trim().charAt(0))}</span>
-          <div style="flex:1;min-width:0">
-            <div class="ad-row1" style="margin:0"><b>${esc(d.name || 'مندوب')}</b>
-              <span class="chip ${d.active === false ? 'rejected' : 'delivered'}" style="margin-inline-start:auto">${d.active === false ? 'موقوف' : 'حساب جاهز'}</span>
+        <button class="ad-click" data-adm-driver="${esc(d.id)}" style="display:block;width:100%;text-align:start">
+          <div class="ad-drv">
+            <span class="ad-ava">${esc((d.name || 'م').trim().charAt(0))}</span>
+            <div style="flex:1;min-width:0">
+              <div class="ad-row1" style="margin:0"><b>${esc(d.name || 'مندوب')}</b>
+                <span class="chip ${d.active === false ? 'rejected' : 'delivered'}" style="margin-inline-start:auto">${d.active === false ? 'موقوف' : 'نشط'}</span>
+              </div>
+              <div class="ad-sub" dir="ltr" style="text-align:start">${esc(d.phone || '')}</div>
+              <div class="ad-sub" style="color:#B8860B;font-weight:700">${admRatingLine(st)}</div>
             </div>
-            <div class="ad-sub" dir="ltr" style="text-align:start">${esc(d.phone || '')}</div>
-            <div class="ad-sub" dir="ltr" style="text-align:start">${esc(d.email || '')}</div>
-            <div class="ad-sub">اتعمل ${esc(admTime(d.createdAt))}</div>
           </div>
+        </button>
+        <div class="ad-actions">
+          <button class="mini ${d.active === false ? 'ok' : 'bad'}" data-adm-susp="${esc(d.id)}">${d.active === false ? 'تنشيط' : 'إيقاف'}</button>
+          <span class="ad-sub">${ar(st.delivered)} أوردر مسلّم · ${ar(st.active)} معاه دلوقتي</span>
         </div>
-      </div>`).join('') : admEmpty('مفيش مناديب مسجلين', 'دوس «إضافة مندوب» واعمل حساب للمندوب بإيميل وباسورد — وبعدها هيدخل بيهم من تطبيق المندوب.')}
+      </div>`;
+    }).join('') : admEmpty('مفيش مناديب مسجلين', 'دوس «إضافة مندوب» واعمل حساب للمندوب بإيميل وباسورد — وبعدها هيدخل بيهم من تطبيق المندوب.')}
     <p class="hint" style="margin-top:10px">الباسورد مش بيتخزن ولا بيظهر زي ما هو: بنحفظ بصمة مشفّرة (PBKDF2) بس، ومحدش يقدر يقرا الباسورد من التطبيق.</p>`;
 }
 
@@ -271,6 +307,50 @@ async function admCreateDriver() {
   admScreen = 'drivers';
   renderAdminApp();
   toast('حساب المندوب اتعمل');
+}
+
+
+function admDriverPage(driverId) {
+  const d = admDriversList().find((x) => x.id === driverId);
+  if (!d) return admHead('مندوب', 'drivers') + admEmpty('المندوب مش موجود', '');
+  const st = admDriverStats(d.id);
+  const mine = (typeof orders !== 'undefined' ? orders : []).filter((o) => o.driverId === d.id);
+  return `
+    ${admHead(d.name || 'مندوب', 'drivers')}
+    <div class="ad-card">
+      <div class="ad-drv">
+        <span class="ad-ava">${esc((d.name || 'م').trim().charAt(0))}</span>
+        <div style="flex:1;min-width:0">
+          <div class="ad-row1" style="margin:0"><b>${esc(d.name || '')}</b>
+            <span class="chip ${d.active === false ? 'rejected' : 'delivered'}" style="margin-inline-start:auto">${d.active === false ? 'موقوف' : 'نشط'}</span>
+          </div>
+          <div class="ad-sub" dir="ltr" style="text-align:start">${esc(d.phone || '')}</div>
+          <div class="ad-sub" dir="ltr" style="text-align:start">${esc(d.email || '')}</div>
+        </div>
+      </div>
+      <div class="ad-actions">
+        <button class="mini ${d.active === false ? 'ok' : 'bad'}" data-adm-susp="${esc(d.id)}">${d.active === false ? 'تنشيط الحساب' : 'إيقاف الحساب'}</button>
+      </div>
+    </div>
+    <div class="ad-stats">
+      <div class="ad-stat"><b>${ar(st.delivered)}</b><span>أوردر مسلّم</span></div>
+      <div class="ad-stat"><b>${ar(st.active)}</b><span>معاه دلوقتي</span></div>
+      <div class="ad-stat"><b>${st.ratings ? st.avg.toFixed(1) : '—'}</b><span>${st.ratings ? ar(st.ratings) + ' تقييم' : 'لسه مفيش تقييم'}</span></div>
+    </div>
+    <div class="section-title">تقييم العملاء</div>
+    ${st.ratings ? `<div class="ad-card"><div style="color:#B8860B;font-size:20px">${admStars(st.avg)}</div><div class="ad-sub">متوسط ${st.avg.toFixed(1)} من ٥ · ${ar(st.ratings)} تقييم</div></div>` : admEmpty('لسه مفيش تقييم', 'أول ما عميل يقيّم مندوب بعد التسليم، تقييمه يظهر هنا.')}
+    ${st.comments.length ? st.comments.map((c) => `
+      <div class="ad-card">
+        <div class="ad-row1"><b style="color:#B8860B">${'★'.repeat(c.stars)}</b><span class="ad-sub" style="margin-inline-start:auto">${esc(c.code)}</span></div>
+        <div class="ad-sub">${esc(c.text)}</div>
+        <div class="ad-sub">${esc(admTime(c.ts))}</div>
+      </div>`).join('') : ''}
+    <div class="section-title">أوردراته</div>
+    ${mine.length ? mine.map((o) => `
+      <div class="ad-card">
+        <div class="ad-row1"><b>${esc(o.code)}</b><span class="chip ${(STATUS[o.status] || STATUS.new).cls}">${(STATUS[o.status] || STATUS.new).label}</span><b style="margin-inline-start:auto">${money(o.total)}</b></div>
+        <div class="ad-sub">${esc(o.name)} · ${esc(o.address)}</div>
+      </div>`).join('') : '<p class="hint">لسه مفيش أوردرات مسندة له.</p>'}`;
 }
 
 function admChatList() {
@@ -325,6 +405,7 @@ function renderAdminApp() {
   else if (admScreen === 'customer') html = admCustomer(admThread || '');
   else if (admScreen === 'drivers') html = admDriversScreen();
   else if (admScreen === 'driverNew') html = admDriverForm();
+  else if (admScreen === 'driver') html = admDriverPage(admThread);
   else if (admScreen === 'chat') html = admChatList();
   else if (admScreen === 'thread') html = admThreadView(admThread);
   else html = admHome();
@@ -385,11 +466,15 @@ function renderAdminApp() {
         const dataUrl = cv.toDataURL('image/jpeg', 0.72);
         const p = products.find((x) => x.id === pid);
         if (!p) return;
-        const before = p.img;
         p.img = dataUrl;
-        if (!write(K.products, products)) { p.img = before; toast('مساحة الجهاز امتلت — جرّب صورة أصغر'); return; }
-        renderAdminApp();
-        toast('الصورة اتغيّرت');
+        /* الصورة بتتحفظ في IndexedDB (مش في localStorage) */
+        if (typeof idbPut === 'function') {
+          idbPut(pid, dataUrl).then(() => { renderAdminApp(); toast('الصورة اتغيّرت'); })
+            .catch(() => { toast('تعذّر حفظ الصورة على الجهاز'); });
+        } else {
+          renderAdminApp();
+          toast('الصورة اتغيّرت');
+        }
       };
       img.src = reader.result;
     };
@@ -405,6 +490,26 @@ function renderAdminApp() {
     if (!next && typeof cart !== 'undefined' && cart && cart[id]) { delete cart[id]; write(K.cart, cart); renderCartBar(); }
     renderAdminApp();
     toast(next ? 'الصنف رجع متاح' : 'الصنف بقى مش متاح');
+  }));
+  $$('#page-admin [data-adm-driver]').forEach((b) => b.addEventListener('click', () => {
+    admThread = b.dataset.admDriver; admScreen = 'driver'; renderAdminApp();
+  }));
+  $$('#page-admin [data-adm-susp]').forEach((b) => b.addEventListener('click', () => {
+    const list = admDriversList();
+    const d = list.find((x) => x.id === b.dataset.admSusp);
+    if (!d) return;
+    d.active = d.active === false;
+    if (!admWrite(ADM_DRIVERS_KEY, list)) { toast('تعذّر الحفظ'); return; }
+    renderAdminApp();
+    toast(d.active ? 'المندوب رجع نشط' : 'حساب المندوب اتوقف');
+  }));
+  $$('#page-admin [data-adm-assign]').forEach((sel) => sel.addEventListener('change', () => {
+    const o = orders.find((x) => x.id === sel.dataset.admAssign);
+    if (!o) return;
+    o.driverId = sel.value || null;
+    write(K.orders, orders);
+    renderAdminApp();
+    toast(sel.value ? 'الأوردر اتسند للمندوب' : 'اتشال الإسناد');
   }));
   const addDrv = $('#admAddDriver');
   if (addDrv) addDrv.addEventListener('click', () => { admScreen = 'driverNew'; renderAdminApp(); });
