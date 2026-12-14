@@ -18,7 +18,7 @@ function admWrite(key, val) { try { localStorage.setItem(key, JSON.stringify(val
 function admDrivers() { return admRead(ADM_DRIVERS_KEY, []); }
 
 /* العملاء بيتجمعوا من الأوردرات (كل تليفون = عميل) */
-function admCustomers() {
+function admCustList() {
   const map = {};
   (typeof orders !== 'undefined' ? orders : []).forEach((o) => {
     const key = String(o.phone || '').trim();
@@ -94,7 +94,7 @@ function admEmpty(title, sub) {
 /* ---------- الشاشات ---------- */
 function admHome() {
   const pend = (typeof orders !== 'undefined' ? orders : []).filter((o) => o.status === 'new').length;
-  const custs = admCustomers().length;
+  const custs = admCustList().length;
   const threads = admThreads().filter((t) => t.unread > 0).length;
   return `
     ${admHead('لوحة الإدارة')}
@@ -159,8 +159,8 @@ function admProducts() {
     <button class="btn" id="admSaveProducts" style="width:100%;margin-top:8px">حفظ التعديلات</button>`;
 }
 
-function admCustomers() {
-  const list = admCustomers();
+function admCustomersScreen() {
+  const list = admCustList();
   return `
     ${admHead('العملاء')}
     ${list.length ? list.map((c) => `
@@ -172,7 +172,7 @@ function admCustomers() {
 }
 
 function admCustomer(phone) {
-  const c = admCustomers().find((x) => x.phone === phone);
+  const c = admCustList().find((x) => x.phone === phone);
   const hisOrders = (typeof orders !== 'undefined' ? orders : []).filter((o) => o.phone === phone);
   return `
     ${admHead(c ? (c.name || phone) : phone, 'customers')}
@@ -250,7 +250,7 @@ function renderAdminApp() {
   let html = '';
   if (admScreen === 'orders') html = admOrders();
   else if (admScreen === 'products') html = admProducts();
-  else if (admScreen === 'customers') html = admCustomers();
+  else if (admScreen === 'customers') html = admCustomersScreen();
   else if (admScreen === 'customer') html = admCustomer(admThread || '');
   else if (admScreen === 'drivers') html = admDrivers();
   else if (admScreen === 'chat') html = admChatList();
