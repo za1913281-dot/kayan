@@ -293,6 +293,15 @@ textarea.input{min-height:74px;resize:vertical;line-height:1.6}
 .msg.admin{background:#17171C;color:#fff;align-self:flex-start}
 
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+/* شاشات الأدمن: من غير أي واجهة عميل (هيدر العميل + شريط السلة) */
+body.ad-mode header.top,body.ad-mode .cartbar{display:none}
+body.ad-mode main{padding-top:14px}
+.ad-form{background:#fff;border:1px solid var(--line);border-radius:13px;padding:13px;margin-bottom:10px}
+.ad-form .field{margin-bottom:9px}
+.ad-note{font-size:11px;color:var(--ink-45);line-height:1.7;background:#FFF8EC;border:1px solid #F0E2C8;border-radius:11px;padding:9px 11px;margin-bottom:12px}
+.ad-drv{display:flex;align-items:center;gap:9px}
+.ad-ava{width:34px;height:34px;border-radius:50%;background:#17171C;color:#F2C879;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
 .chips button{font-size:11px;font-weight:700;color:var(--brand);background:#fff;border:1px solid #F6D9D4;border-radius:20px;padding:5px 10px;line-height:1.2}
 
 /* ===== admin ===== */
@@ -363,8 +372,8 @@ textarea.input{min-height:74px;resize:vertical;line-height:1.6}
 <div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
 <div class="toast" id="toast"><span id="toastText"></span></div>
 
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 <script src="chatbot.js?v=4"></script>
-<script src="admin.js?v=4"></script>
+<script src="admin.js?v=5"></script>
 </body>
 </html>
