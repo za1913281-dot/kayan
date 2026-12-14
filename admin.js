@@ -366,41 +366,6 @@ function admNewProductForm(cat) {
   </div>`;
 }
 
-function admProductsFresh() {
-  const list = admRead('kh_products', null);
-  if (Array.isArray(list) && list.length) {
-    /* ندمج الصور اللي في الميموري لو التخزين أقدم */
-    return list.map((p) => {
-      const mem = (typeof products !== 'undefined' ? products : []).find((x) => x.id === p.id);
-      return mem && mem.img && !p.img ? Object.assign({}, p, { img: mem.img }) : p;
-    });
-  }
-  return (typeof products !== 'undefined' ? products : []);
-}
-
-function admProducts() {
-  return `
-    ${admHead('المنتجات والأسعار')}
-    <p class="hint" style="margin-bottom:12px">تعديل الاسم والسعر، وتغيير صورة الصنف من صور موبايلك.</p>
-    ${admProductsFresh().map((p) => `
-      <div class="ad-card">
-        <div class="ad-row1">
-          <img src="${p.img}" alt="" class="ad-thumb" />
-          <div style="flex:1;min-width:0">
-            <input class="input ad-in" value="${esc(p.name)}" data-adm-name="${esc(p.id)}" />
-            <div class="ad-sub" style="margin-top:6px">${esc((CATEGORIES.find((c) => c.id === p.cat) || {}).name || p.cat)}</div>
-          </div>
-          <input class="input ad-in ad-price" value="${p.price}" inputmode="numeric" data-adm-price="${esc(p.id)}" />
-        </div>
-        <div class="ad-actions">
-          <label class="mini ghost" for="img-${esc(p.id)}">غيّر الصورة</label>
-          <input id="img-${esc(p.id)}" type="file" accept="image/*" data-adm-img="${esc(p.id)}" style="display:none" />
-          <button class="mini ${prodAvailable(p.id) ? 'ok' : 'bad'}" data-adm-avail="${esc(p.id)}">${prodAvailable(p.id) ? 'متاح' : 'مش متاح'}</button>
-        </div>
-      </div>`).join('')}
-    <button class="btn" id="admSaveProducts" style="width:100%;margin-top:8px">حفظ التعديلات</button>`;
-}
-
 function admCustomersScreen() {
   const list = admCustList();
   return `
