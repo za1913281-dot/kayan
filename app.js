@@ -176,6 +176,52 @@ function addToCart(id, qty) {
   toast('اتضاف للسلة');
 }
 
+
+/* ===== صور المنتجات في IndexedDB (مش في localStorage) ===== */
+const IMG_DB = 'kayan-imgs';
+function idbOpen() {
+  return new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open(IMG_DB, 1);
+      r.onupgradeneeded = () => { try { r.result.createObjectStore('img'); } catch (e) {} };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  });
+}
+function idbPut(id, val) {
+  return idbOpen().then((db) => new Promise((res, rej) => {
+    const tx = db.transaction('img', 'readwrite');
+    tx.objectStore('img').put(val, id);
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => rej(tx.error);
+  }));
+}
+function idbAll() {
+  return idbOpen().then((db) => new Promise((res, rej) => {
+    const out = {};
+    const tx = db.transaction('img', 'readonly');
+    const st = tx.objectStore('img');
+    const cur = st.openCursor();
+    cur.onsuccess = (e) => {
+      const c = e.target.result;
+      if (c) { out[c.key] = c.value; c.continue(); } else res(out);
+    };
+    cur.onerror = () => rej(cur.error);
+  }));
+}
+async function idbLoadImages() {
+  try {
+    const all = await idbAll();
+    let n = 0;
+    Object.keys(all).forEach((id) => {
+      const p = products.find((x) => x.id === id);
+      if (p && all[id]) { p.img = all[id]; n++; }
+    });
+    return n;
+  } catch (e) { return 0; }
+}
+
 /* ===== منتجات ===== */
 function catCount(id) {
   return products.filter((p) => p.cat === id && prodAvailable(p.id)).length;
@@ -382,6 +428,7 @@ function renderOrders() {
         <div class="ototal"><span>حساب الأوردر · كاش عند الاستلام</span><span>${money(o.total)}</span></div>
         <div class="ofine">غير شامل حساب التوصيل</div>
         ${canRate ? `<button class="btn sm" style="margin-top:10px;width:100%" data-rate="${esc(o.id)}">قيّم طلبك ⭐</button>` : ''}
+        ${o.status === 'delivered' && o.driverId ? `<button class="btn ghost sm" style="margin-top:8px;width:100%" data-drvrate="${esc(o.id)}">${o.driverRating ? 'تقييم المندوب: ' + '★'.repeat(o.driverRating.stars) : 'قيّم المندوب'}</button>` : ''}
       </div>`;
     }).join('')}`;
 }
@@ -424,6 +471,37 @@ function openRating(orderId) {
     });
   };
   openSheet(); draw();
+}
+
+
+/* ===== تقييم المندوب (بعد التسليم، مرة واحدة) ===== */
+let drvStars = 0;
+function openDriverRating(orderId) {
+  const o = orders.find((x) => x.id === orderId);
+  if (!o || o.status !== 'delivered' || !o.driverId) return;
+  drvStars = (o.driverRating && o.driverRating.stars) || 0;
+  const body = $('#sheetBody');
+  body.innerHTML = `
+    <div style="font-weight:800;font-size:15px;margin-bottom:4px">قيّم المندوب</div>
+    <p class="hint" style="margin-bottom:12px">أوردر ${esc(o.code)} — التقييم ده للمندوب لوحده، مش للمطعم.</p>
+    <div id="drvStars" style="display:flex;gap:6px;justify-content:center;margin-bottom:12px">
+      ${[1,2,3,4,5].map((n) => `<button data-dstar="${n}" style="font-size:30px;line-height:1;color:${n <= drvStars ? '#D9A13B' : '#E4D9C6'}">★</button>`).join('')}
+    </div>
+    <textarea id="drvComment" class="input" rows="3" placeholder="تعليق (اختياري)" style="width:100%;resize:vertical">${esc((o.driverRating && o.driverRating.comment) || '')}</textarea>
+    <button class="btn" id="drvSaveRating" style="width:100%;margin-top:12px">حفظ التقييم</button>`;
+  openSheet();
+  $$('#drvStars [data-dstar]').forEach((b) => b.addEventListener('click', () => {
+    drvStars = Number(b.dataset.dstar);
+    $$('#drvStars [data-dstar]').forEach((x) => { x.style.color = Number(x.dataset.dstar) <= drvStars ? '#D9A13B' : '#E4D9C6'; });
+  }));
+  $('#drvSaveRating').addEventListener('click', () => {
+    if (!drvStars) { toast('اختار النجوم الأول'); return; }
+    o.driverRating = { stars: drvStars, comment: ($('#drvComment').value || '').trim(), ts: Date.now() };
+    write(K.orders, orders);
+    closeSheet();
+    renderOrders();
+    toast('شكرًا — تقييمك للمندوب اتسجل');
+  });
 }
 
 /* ===== حسابي ===== */
@@ -633,6 +711,8 @@ document.addEventListener('click', (e) => {
   if (open) { openProduct(open.dataset.open); return; }
   const rate = e.target.closest('[data-rate]');
   if (rate) { openRating(rate.dataset.rate); return; }
+  const drate = e.target.closest('[data-drvrate]');
+  if (drate) { openDriverRating(drate.dataset.drvrate); return; }
 });
 $('#scrim').addEventListener('click', closeSheet);
 
@@ -661,9 +741,23 @@ if ('serviceWorker' in navigator) {
   });
 }
 /* آخر حاجة في app.js: الإقلاع يستنى DOMContentLoaded
-   عشان الملفات الاختيارية (chatbot.js / admin.js) تكون اتحمّلت قبل أي render */
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', boot);
-} else {
+   عشان الملفات الاختيارية (chatbot.js / admin.js / supa.js) تكون اتحمّلت قبل أي render */
+function bootAll() {
   boot();
+  /* صور المنتجات من IndexedDB — بنرسم تاني بعد ما تجهز */
+  if (typeof idbLoadImages === 'function') {
+    idbLoadImages().then((n) => {
+      if (!n) return;
+      if (typeof route !== 'undefined') {
+        if (route === 'home') renderHome();
+        if (route === 'category') renderCategory();
+        if (route === 'admin' && typeof renderAdmin === 'function') renderAdmin();
+      }
+    }).catch(() => {});
+  }
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootAll);
+} else {
+  bootAll();
 }
