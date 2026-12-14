@@ -223,7 +223,7 @@ function renderMe() {
         <div><b>${stats && stats.count ? Number(stats.avg).toFixed(1) : '—'}</b><span>متوسط التقييم</span></div>
         <div><b>${ar((stats && stats.count) || 0)}</b><span>تقييم</span></div>
       </div>
-      <div class="sub" style="margin-top:10px">${stats && stats.count ? `<span class="stars">${stars(stats.avg)}</span> ${ratingLine(stats)}` : 'لسه مفيش تقييم'}</div>
+      <div class="sub" style="margin-top:10px"><span class="stars">${ratingLine(stats)}</span></div>
       <div class="hint">الاسم والتليفون والإيميل بيتعدّلوا من الإدارة بس. الصورة هي الحاجة الوحيدة اللي تقدر تغيّرها.</div>
     </div>
     ${stats && stats.comments && stats.comments.length ? `<div class="h">تقييمات العملاء</div><div class="card">${stats.comments.map((c) => `<div class="cmt"><span class="stars">${stars(c.stars)}</span><div>${esc(c.comment || '')}</div></div>`).join('')}</div>` : ''}`;
