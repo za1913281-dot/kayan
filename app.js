@@ -14,7 +14,7 @@ const IMG = {
    ============================================================ */
 const BRAND = {
   name: 'كشري هند',
-  tagline: 'كشري على أصوله · توصيل لكل المناطق',
+  tagline: 'كشري على أصوله · توصيل لكل ديرمواس',
   phone: '01005703783',
   whatsapp: '201005703783',
   email: 'za1913281@gmail.com',
@@ -764,4 +764,4 @@ function initChat() {
   paintChat();
   form.addEventListener('submit', (e) => { e.preventDefault(); sendChat($('#chatInput').value); });
   $$('#chatQuick [data-q]').forEach((b) => b.addEventListener('click', () => sendChat(b.dataset.q)));
-   }
+}
