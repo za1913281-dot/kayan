@@ -231,6 +231,8 @@ function renderMe() {
 }
 
 async function refresh() {
+  const fresh = await loadMe();
+  if (fresh) me = fresh;
   orders = await loadOrders();
   stats = await loadStats(me.id);
   renderOrders();
