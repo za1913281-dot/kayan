@@ -141,27 +141,81 @@ function admHome() {
 
 
 /* ===== الإشعارات ===== */
+let admNotifMode = 'all_customers';
+let admNotifPick = null;
+let admNotifQuery = '';
+
+function admNotifTarget() {
+  if (admNotifMode === 'all_customers') return { audience: 'customers', phone: null, driver: null, label: 'كل العملاء' };
+  if (admNotifMode === 'all_drivers') return { audience: 'drivers', phone: null, driver: null, label: 'كل المناديب' };
+  if (admNotifMode === 'one_customer') return { audience: 'customers', phone: admNotifPick ? admNotifPick.phone : null, driver: null, label: admNotifPick ? (admNotifPick.name + ' — ' + admNotifPick.phone) : '' };
+  return { audience: 'drivers', phone: null, driver: admNotifPick ? admNotifPick.id : null, label: admNotifPick ? (admNotifPick.name + (admNotifPick.phone ? ' — ' + admNotifPick.phone : '')) : '' };
+}
+
+function admNotifCandidates() {
+  const q = admNotifQuery.trim();
+  const hit = (s) => !q || String(s || '').indexOf(q) >= 0;
+  if (admNotifMode === 'one_customer') {
+    return admCustList().filter((c) => hit(c.name) || hit(c.phone)).slice(0, 12)
+      .map((c) => ({ kind: 'cust', id: c.phone, name: c.name || 'عميل', phone: c.phone }));
+  }
+  return admDriversForAssign().filter((d) => hit(d.name) || hit(d.phone)).slice(0, 12)
+    .map((d) => ({ kind: 'drv', id: d.id, name: d.name || 'مندوب', phone: d.phone }));
+}
+
+function admNotifPickerHtml() {
+  if (admNotifMode !== 'one_customer' && admNotifMode !== 'one_driver') return '';
+  const list = admNotifCandidates();
+  return `
+    <div class="field" style="margin-top:10px">
+      <input class="input" id="admNotifSearch" placeholder="ابحث بالاسم أو التليفون…" value="${esc(admNotifQuery)}" />
+    </div>
+    <div class="ad-card" style="padding:6px;max-height:190px;overflow:auto">
+      ${list.length ? list.map((c) => `<button class="mini ${admNotifPick && admNotifPick.id === c.id ? 'ok' : 'ghost'}" data-adm-pick="${esc(c.id)}" data-adm-pickname="${esc(c.name)}" data-adm-pickphone="${esc(c.phone || '')}" style="width:100%;margin:3px 0;text-align:right">${esc(c.name)}${c.phone ? ' — ' + esc(c.phone) : ''}</button>`).join('') : '<div class="ad-sub">مفيش نتائج.</div>'}
+    </div>`;
+}
+
 function admNotifLine(n) {
-  const aud = n.audience === 'drivers' ? 'للمناديب' : 'للعملاء';
+  const aud = n.audience === 'drivers' ? 'مناديب' : 'عملاء';
+  const to = n.recipient_label ? n.recipient_label : (n.audience === 'drivers' ? 'كل المناديب' : 'كل العملاء');
   const when = admTime(Date.parse(n.created_at) || 0);
-  return `<div class="ad-sub" style="margin-top:10px"><b>${esc(aud)}</b> · ${esc(when)}<div style="margin-top:4px;font-size:13px;color:#2c2723">${esc(n.body)}</div></div>`;
+  return `<div class="ad-sub" style="margin-top:10px">
+    <span class="chip" style="font-size:11px">${esc(aud)}</span>
+    <b style="margin-inline-start:6px">${esc(to)}</b>
+    <div style="font-size:11.5px;color:#8a7d70;margin-top:3px">${esc(when)}</div>
+    <div style="margin-top:4px;font-size:13px;color:#2c2723">${esc(n.body)}</div>
+  </div>`;
 }
 
 function admNotifsScreen() {
   const list = admNotifs || [];
+  const t = admNotifTarget();
+  const ready = t.label && (t.audience === 'customers' || t.audience === 'drivers');
   return `
     ${admHead('إشعارات', 'home')}
     <div class="ad-card">
-      <div class="ad-sub" style="margin-bottom:8px">اكتب الإشعار واختار مين يستقبله. إشعار المناديب مش بيوصل للعملاء والعكس.</div>
-      <textarea class="input" id="admNotifBody" rows="3" placeholder="نص الإشعار…" style="width:100%;resize:vertical;font-family:inherit"></textarea>
+      <div class="ad-sub" style="margin-bottom:8px">اختار مين يستقبل الإشعار الأول، وبعدها اكتب النص.</div>
+      <div class="field">
+        <select class="input" id="admNotifMode">
+          <option value="all_customers" ${admNotifMode === 'all_customers' ? 'selected' : ''}>كل العملاء</option>
+          <option value="all_drivers" ${admNotifMode === 'all_drivers' ? 'selected' : ''}>كل المناديب</option>
+          <option value="one_customer" ${admNotifMode === 'one_customer' ? 'selected' : ''}>عميل واحد</option>
+          <option value="one_driver" ${admNotifMode === 'one_driver' ? 'selected' : ''}>مندوب واحد</option>
+        </select>
+      </div>
+      ${admNotifPickerHtml()}
+      <div class="field" style="margin-top:10px">
+        <textarea class="input" id="admNotifBody" rows="3" placeholder="نص الإشعار…" style="width:100%;resize:vertical;font-family:inherit"></textarea>
+      </div>
+      <div class="ad-sub" style="background:${ready ? '#eef7f0' : '#fdecea'};border:1px solid ${ready ? '#c9e5d2' : '#f6c9c4'};border-radius:10px;padding:9px;color:${ready ? '#1f7a4d' : '#8c1d18'}">
+        ${ready ? 'هيتبعت لـ: ' + esc(t.label) : (admNotifMode === 'one_customer' ? 'اختار العميل من القائمة فوق' : 'اختار المندوب من القائمة فوق')}
+      </div>
       <div class="ad-actions" style="margin-top:10px">
-        <button class="mini ok" data-adm-send="drivers">ابعت للمناديب</button>
-        <button class="mini blue" data-adm-send="customers">ابعت للعملاء</button>
+        <button class="mini ok" data-adm-send="1" ${ready ? '' : 'disabled'} style="width:100%">ابعت الإشعار</button>
       </div>
     </div>
     ${list.length ? `<div class="h" style="font-size:14px;font-weight:800;margin:16px 4px 6px">اللي اتبعت</div><div class="ad-card">${list.map(admNotifLine).join('')}</div>` : admEmpty('مفيش إشعارات لسه', 'أول إشعار تبعته هيظهر هنا.')}`;
 }
-
 function admOrdersSource() {
   if (admRemoteOrders && admRemoteOrders.length) return admRemoteOrders;
   return (typeof orders !== 'undefined' ? orders : []);
@@ -811,19 +865,38 @@ function renderAdminApp() {
     renderAdminApp();
     toast(sel.value ? 'الأوردر اتسند للمندوب' : 'اتشال الإسناد');
   }));
+  const modeSel = $('#admNotifMode');
+  if (modeSel) modeSel.addEventListener('change', () => {
+    admNotifMode = modeSel.value; admNotifPick = null; admNotifQuery = ''; renderAdminApp();
+  });
+  const search = $('#admNotifSearch');
+  if (search) search.addEventListener('input', () => {
+    admNotifQuery = search.value;
+    const box = search.closest('.ad-card').nextElementSibling;
+    renderAdminApp();
+    const again = $('#admNotifSearch');
+    if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+  });
+  $$('#page-admin [data-adm-pick]').forEach((b) => b.addEventListener('click', () => {
+    admNotifPick = { id: b.dataset.admPick, name: b.dataset.admPickname, phone: b.dataset.admPickphone };
+    renderAdminApp();
+  }));
   $$('#page-admin [data-adm-send]').forEach((b) => b.addEventListener('click', async () => {
     const box = $('#admNotifBody');
     const body = box ? box.value.trim() : '';
     if (body.length < 3) { toast('اكتب نص الإشعار'); return; }
-    const aud = b.dataset.admSend;
+    const t = admNotifTarget();
+    if (t.audience === 'customers' ? (admNotifMode === 'one_customer' && !t.phone) : (admNotifMode === 'one_driver' && !t.driver)) {
+      toast('اختار المستلم الأول'); return;
+    }
     b.disabled = true;
-    const ok = await supaSendNotif(aud, body);
+    const ok = await supaSendNotif(t.audience, body, t.phone, t.driver, t.label);
     b.disabled = false;
     if (!ok) { toast('مش قادر أبعت الإشعار'); return; }
-    if (box) box.value = '';
     admNotifs = await supaNotifsAdmin();
+    admNotifPick = null;
     renderAdminApp();
-    toast(aud === 'drivers' ? 'الإشعار اتبعت للمناديب' : 'الإشعار اتبعت للعملاء');
+    toast('اتبعت لـ ' + t.label);
   }));
   const addDrv = $('#admAddDriver');
   if (addDrv) addDrv.addEventListener('click', () => { admScreen = 'driverNew'; renderAdminApp(); });
