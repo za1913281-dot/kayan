@@ -138,8 +138,13 @@ function admHome() {
     <button class="btn ghost sm" id="admExit" style="width:100%;margin-top:16px">خروج من لوحة الإدارة</button>`;
 }
 
+function admOrdersSource() {
+  if (admRemoteOrders && admRemoteOrders.length) return admRemoteOrders;
+  return (typeof orders !== 'undefined' ? orders : []);
+}
+
 function admOrders() {
-  const list = (typeof orders !== 'undefined' ? orders : []);
+  const list = admOrdersSource();
   return `
     ${admHead('الطلبات')}
     ${list.length ? list.map((o) => `
@@ -383,21 +388,56 @@ function admThreadView(phone) {
 }
 
 /* ---------- الرسم ---------- */
+let admRemoteOrders = null;
+let admLoading = false;
+
+function admUnlockedNow() {
+  if (adminUnlocked) return true;
+  if (typeof supaSession === 'function' && supaSession()) { adminUnlocked = true; return true; }
+  return false;
+}
+
+function admLoginForm() {
+  const s = (typeof supaSession === 'function') ? supaSession() : null;
+  return `
+    <div class="ad-top"><div class="ad-title">لوحة الإدارة</div><div class="ad-badge">إدارة</div></div>
+    ${s ? '' : `<p class="hint" style="margin:14px 0">ادخل بإيميل وباسورد حساب المحل.</p>
+    <div class="ad-form">
+      <div class="field"><input class="input" id="admEmail" placeholder="الإيميل" inputmode="email" dir="ltr" autocomplete="username" /></div>
+      <div class="field"><input class="input" id="admPass" placeholder="الباسورد" type="password" dir="ltr" autocomplete="current-password" /></div>
+      <button class="btn" id="admLoginBtn" style="width:100%">دخول</button>
+    </div>
+    <p class="hint">الدخول بيتم على سيرفر المحل (Supabase) — يعني الأوردرات بتوصل من أي موبايل، مش من الجهاز ده بس.</p>`}`;
+}
+
+function admWireLogin() {
+  const btn = $('#admLoginBtn');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const email = ($('#admEmail').value || '').trim();
+    const pass = $('#admPass').value || '';
+    if (!email || !pass) { toast('اكتب الإيميل والباسورد'); return; }
+    btn.disabled = true;
+    btn.textContent = 'بيدخل…';
+    const res = await supaSignIn(email, pass);
+    btn.disabled = false;
+    btn.textContent = 'دخول';
+    if (res.error) { toast(res.error); return; }
+    adminUnlocked = true;
+    admScreen = 'home';
+    admRemoteOrders = null;
+    renderAdminApp();
+    toast('أهلاً بيك');
+  });
+}
+
 function renderAdminApp() {
   const page = $('#page-admin');
-  if (!adminUnlocked) {
-    page.innerHTML = `
-      <div class="ad-top"><div class="ad-title">لوحة الإدارة</div><div class="ad-badge">إدارة</div></div>
-      <p class="hint" style="margin:14px 0">ادخل رمز الدخول.</p>
-      <div class="field"><input class="input" id="pin" type="tel" inputmode="numeric" placeholder="الرمز" dir="ltr" style="text-align:center;letter-spacing:6px" /></div>
-      <button class="btn" id="pinGo">دخول</button>`;
-    $('#pinGo').addEventListener('click', () => {
-      if ($('#pin').value.trim() === BRAND.adminPin) { adminUnlocked = true; admScreen = 'home'; renderAdminApp(); }
-      else toast('الرمز غلط');
-    });
+  if (!admUnlockedNow()) {
+    page.innerHTML = admLoginForm();
+    admWireLogin();
     return;
   }
-
   let html = '';
   if (admScreen === 'orders') html = admOrders();
   else if (admScreen === 'products') html = admProducts();
@@ -425,10 +465,20 @@ function renderAdminApp() {
     admWrite(admThreadKey(admThread), list);
     admScreen = 'thread'; renderAdminApp();
   }));
-  $$('#page-admin [data-adm-act]').forEach((b) => b.addEventListener('click', () => {
-    const o = orders.find((x) => x.id === b.dataset.id);
-    if (!o) return;
-    o.status = b.dataset.admAct === 'accept' ? 'accepted' : b.dataset.admAct === 'reject' ? 'rejected' : 'delivered';
+  $$('#page-admin [data-adm-act]').forEach((b) => b.addEventListener('click', async () => {
+    const next = b.dataset.admAct === 'accept' ? 'accepted' : b.dataset.admAct === 'reject' ? 'rejected' : 'delivered';
+    const remote = (admRemoteOrders || []).find((x) => x.id === b.dataset.id);
+    const local = orders.find((x) => x.id === b.dataset.id);
+    if (remote && typeof supaSetOrderStatus === 'function') {
+      const ok = await supaSetOrderStatus(remote.id, next);
+      if (!ok) { toast('مش قادر أحدّث الأوردر'); return; }
+      remote.status = next;
+      renderAdminApp();
+      toast('اتحدّث على السيرفر');
+      return;
+    }
+    if (!local) return;
+    local.status = next;
     write(K.orders, orders);
     renderAdminApp();
     toast('اتحدّث');
@@ -520,7 +570,22 @@ function renderAdminApp() {
     cf.addEventListener('submit', (e) => { e.preventDefault(); admSend(); });
   }
   const exit = $('#admExit');
-  if (exit) exit.addEventListener('click', () => { adminUnlocked = false; admScreen = 'home'; renderAdminApp(); });
+  if (exit) exit.addEventListener('click', () => {
+    adminUnlocked = false; admScreen = 'home'; admRemoteOrders = null;
+    if (typeof supaSignOut === 'function') supaSignOut();
+    renderAdminApp();
+  });
+  /* تحميل أوردرات السيرفر أول مرة (بعد الدخول) */
+  if (!admRemoteOrders && !admLoading && typeof supaAdminOrders === 'function' && typeof supaSession === 'function' && supaSession()) {
+    admLoading = true;
+    supaAdminOrders().then((rows) => {
+      admLoading = false;
+      if (Array.isArray(rows)) {
+        admRemoteOrders = rows;
+        if (route === 'admin') renderAdminApp();
+      }
+    }).catch(() => { admLoading = false; });
+  }
 }
 
 function admSend() {
