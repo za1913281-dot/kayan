@@ -304,7 +304,7 @@ function renderCheckout() {
   });
 }
 
-function placeOrder({ name, phone, addr }) {
+async function placeOrder({ name, phone, addr }) {
   const num = 1000 + orders.length + 1;
   const order = {
     id: 'o' + Date.now(),
@@ -316,6 +316,13 @@ function placeOrder({ name, phone, addr }) {
     status: 'new',
     createdAt: Date.now()
   };
+  /* لو Supabase شغال: الكود بييجي من الداتابيز (مش من الجهاز) */
+  if (typeof supaPlaceOrder === 'function' && typeof supaReady === 'function' && supaReady()) {
+    try {
+      const remote = await supaPlaceOrder(order);
+      if (remote && remote.code) { order.code = remote.code; order.remote = true; }
+    } catch (e) {}
+  }
   orders.unshift(order);
   write(K.orders, orders);
   profile = { ...profile, name, phone };
