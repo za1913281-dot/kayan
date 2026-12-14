@@ -150,7 +150,7 @@ async function supaAuthCall(path, opts) {
     let data = null;
     try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
     if (!res.ok) { console.warn('[supa-auth]', path, res.status, data); return null; }
-    return data;
+    return data === null ? {} : data;
   } catch (e) { return null; }
 }
 
