@@ -628,5 +628,10 @@ if ('serviceWorker' in navigator) {
       .catch(() => {});
   });
 }
-/* آخر حاجة: إقلاع التطبيق بعد ما كل الـstate والشات اتعرفوا */
-boot();
+/* آخر حاجة في app.js: الإقلاع يستنى DOMContentLoaded
+   عشان الملفات الاختيارية (chatbot.js / admin.js) تكون اتحمّلت قبل أي render */
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}
