@@ -40,7 +40,7 @@
   .err{background:#fdecea;border:1px solid #f6c9c4;color:#8c1d18;border-radius:12px;padding:11px 12px;font-size:13px;margin-bottom:10px;display:none}
   .err.on{display:block}
   .tabbar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
-  .tabbar button{flex:1;background:none;border:0;font-family:inherit;font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px}
+  .tabbar button{position:relative;flex:1;background:none;border:0;font-family:inherit;font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px}
   .tabbar button.on{color:var(--ink);font-weight:800}
   .tabbar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .me{display:flex;gap:12px;align-items:center}
@@ -56,6 +56,7 @@
   .muted{color:var(--muted)}
   .center{text-align:center}
   .hide{display:none!important}
+  .nb{position:absolute;top:2px;right:22px;background:#b3261e;color:#fff;border-radius:99px;font-size:9px;min-width:14px;height:14px;line-height:14px;text-align:center;padding:0 3px;font-weight:700}
   .copy{border:1px solid var(--line);background:#f8f2e6;color:#5b5046;border-radius:8px;padding:2px 8px;font-size:11px;font-family:inherit;margin-inline-start:6px}
 </style>
 </head>
@@ -89,6 +90,7 @@
   <section id="app" class="hide">
     <div id="viewOrders"></div>
     <div id="viewMe" class="hide"></div>
+    <div id="viewNotifs" class="hide"></div>
   </section>
 </div>
 
@@ -96,6 +98,10 @@
   <button id="tabOrders" class="on">
     <svg viewBox="0 0 24 24"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="19" r="1.6"/><circle cx="18" cy="19" r="1.6"/></svg>
     أوردراتي
+  </button>
+  <button id="tabNotifs">
+    <svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 0-5 5v3l-2 4h14l-2-4V8a5 5 0 0 0-5-5z"/><path d="M10 18a2 2 0 0 0 4 0"/></svg>
+    إشعارات<span id="nBadge" class="nb"></span>
   </button>
   <button id="tabMe">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.6 4-5.2 7.5-5.2S18.3 16.4 19.5 20"/></svg>
@@ -206,6 +212,41 @@ async function deliver(btn) {
   await refresh();
 }
 
+let notifs = [];
+const NOTIF_SEEN_KEY = 'kh_driver_notif_seen';
+
+async function loadNotifs() {
+  const r = await call('/rest/v1/notifications?audience=eq.drivers&select=id,body,created_at&order=created_at.desc&limit=50');
+  notifs = Array.isArray(r) ? r : [];
+  renderNotifBadge();
+  if (view === 'notifs') renderNotifs();
+}
+
+function unreadNotifs() {
+  const seen = Number(localStorage.getItem(NOTIF_SEEN_KEY) || 0);
+  return notifs.filter(function (n) { return (Date.parse(n.created_at) || 0) > seen; }).length;
+}
+
+function renderNotifBadge() {
+  const b = $('#nBadge');
+  const n = unreadNotifs();
+  b.textContent = n ? (n > 9 ? '٩+' : ar(n)) : '';
+  b.style.display = n ? 'block' : 'none';
+}
+
+function renderNotifs() {
+  const seen = Number(localStorage.getItem(NOTIF_SEEN_KEY) || 0);
+  $('#viewNotifs').innerHTML = '<div class="h">الإشعارات</div>' + (notifs.length ? notifs.map(function (n) {
+    const ts = Date.parse(n.created_at) || 0;
+    const d = new Date(ts);
+    const when = isNaN(d) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const fresh = ts > seen;
+    return '<div class="card"><div class="sub" style="margin-top:0">' + esc(when) + (fresh ? ' · جديد' : '') + '</div><div style="font-size:14px;margin-top:6px;line-height:1.8">' + esc(n.body) + '</div></div>';
+  }).join('') : '<div class="card center muted">مفيش إشعارات لسه.</div>');
+  localStorage.setItem(NOTIF_SEEN_KEY, String(Date.now()));
+  renderNotifBadge();
+}
+
 function renderMe() {
   const photo = localStorage.getItem(PHOTO_KEY);
   $('#viewMe').innerHTML = `
@@ -235,6 +276,7 @@ async function refresh() {
   if (fresh) me = fresh;
   orders = await loadOrders();
   stats = await loadStats(me.id);
+  await loadNotifs();
   renderOrders();
   renderMe();
   $('#topSub').textContent = me.suspended ? 'حسابك موقوف' : (me.active_orders > 0 ? 'معاك أوردر شغّال' : 'جاهز للتوصيل');
@@ -303,8 +345,22 @@ $('#lgToggle').addEventListener('click', (e) => {
   $('#lgToggle').textContent = loginMode === 'phone' ? 'الدخول بالإيميل بدل الرقم' : 'الدخول بالرقم بدل الإيميل';
 });
 $('#btnOut').addEventListener('click', () => { saveSession(null); session = null; me = null; orders = []; showApp(false); $('#lgPass').value = ''; });
-$('#tabOrders').addEventListener('click', () => { view = 'orders'; $('#viewOrders').classList.remove('hide'); $('#viewMe').classList.add('hide'); $('#tabOrders').classList.add('on'); $('#tabMe').classList.remove('on'); });
-$('#tabMe').addEventListener('click', () => { view = 'me'; $('#viewMe').classList.remove('hide'); $('#viewOrders').classList.add('hide'); $('#tabMe').classList.add('on'); $('#tabOrders').classList.remove('on'); });
+$('#tabOrders').addEventListener('click', () => {
+  view = 'orders';
+  $('#viewOrders').classList.remove('hide'); $('#viewMe').classList.add('hide'); $('#viewNotifs').classList.add('hide');
+  $('#tabOrders').classList.add('on'); $('#tabMe').classList.remove('on'); $('#tabNotifs').classList.remove('on');
+});
+$('#tabMe').addEventListener('click', () => {
+  view = 'me';
+  $('#viewMe').classList.remove('hide'); $('#viewOrders').classList.add('hide'); $('#viewNotifs').classList.add('hide');
+  $('#tabMe').classList.add('on'); $('#tabOrders').classList.remove('on'); $('#tabNotifs').classList.remove('on');
+});
+$('#tabNotifs').addEventListener('click', () => {
+  view = 'notifs';
+  $('#viewNotifs').classList.remove('hide'); $('#viewOrders').classList.add('hide'); $('#viewMe').classList.add('hide');
+  $('#tabNotifs').classList.add('on'); $('#tabOrders').classList.remove('on'); $('#tabMe').classList.remove('on');
+  renderNotifs();
+});
 $('#photoPick').addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
