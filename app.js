@@ -555,16 +555,69 @@ function profileFormHtml() {
     ${profile.name ? '<button class="cancel" id="cancelEdit">إلغاء</button>' : ''}`;
 }
 
+let custNotifs = [];
+let notifSeen = read('kh_notif_seen', 0);
+
+async function loadCustNotifs() {
+  if (typeof supaNotifs !== 'function') return [];
+  try { custNotifs = await supaNotifs('customers'); } catch (e) { custNotifs = []; }
+  renderNotifDot();
+  if (route === 'account') renderAccount();
+  return custNotifs;
+}
+
+function custNotifUnread() {
+  return (custNotifs || []).filter((n) => (Date.parse(n.created_at) || 0) > Number(notifSeen || 0)).length;
+}
+
+function renderNotifDot() {
+  const btn = document.querySelector('.navbtn[data-go="account"]');
+  if (!btn) return;
+  let dot = btn.querySelector('.ndot');
+  const n = custNotifUnread();
+  if (!n) { if (dot) dot.remove(); return; }
+  if (!dot) {
+    dot = document.createElement('span');
+    dot.className = 'ndot';
+    dot.style.cssText = 'position:absolute;top:4px;left:50%;margin-left:6px;background:#b3261e;color:#fff;border-radius:99px;font-size:9.5px;min-width:15px;height:15px;line-height:15px;text-align:center;padding:0 3px;font-weight:700';
+    btn.style.position = 'relative';
+    btn.appendChild(dot);
+  }
+  dot.textContent = n > 9 ? '٩+' : String(n).toLocaleString('ar-EG');
+}
+
+function notifCardHtml() {
+  const list = custNotifs || [];
+  const n = custNotifUnread();
+  return `
+  <div class="card" style="margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:8px">
+      <b style="font-size:15px">الإشعارات</b>
+      ${n ? `<span style="background:#b3261e;color:#fff;border-radius:99px;font-size:11px;padding:1px 8px">${String(n).toLocaleString('ar-EG')} جديد</span>` : ''}
+    </div>
+    ${list.length ? list.map((x) => {
+      const ts = Date.parse(x.created_at) || 0;
+      const fresh = ts > Number(notifSeen || 0);
+      const d = new Date(ts);
+      const when = isNaN(d) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      return `<div style="border-top:1px dashed #e9ddc9;margin-top:9px;padding-top:9px">
+        <div style="font-size:11.5px;color:#8a7d70">${esc(when)}${fresh ? ' · جديد' : ''}</div>
+        <div style="font-size:13.5px;margin-top:3px;line-height:1.7">${esc(x.body)}</div>
+      </div>`;
+    }).join('') : `<div class="muted" style="font-size:13px;margin-top:8px">مفيش إشعارات لسه.</div>`}
+  </div>`;
+}
+
 function renderAccount() {
   const page = $('#page-account');
   const saved = !!(profile.name && profile.name.trim());
   if (saved && !editingProfile) {
-    page.innerHTML = profileCardHtml();
+    page.innerHTML = notifCardHtml() + profileCardHtml();
     $('#editAvatar').addEventListener('click', () => { editingProfile = true; renderAccount(); });
     $('#editProfile').addEventListener('click', () => { editingProfile = true; renderAccount(); });
     return;
   }
-  page.innerHTML = profileFormHtml();
+  page.innerHTML = notifCardHtml() + profileFormHtml();
 
   $('#photoInput').addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
@@ -691,7 +744,13 @@ function go(name) {
   if (name === 'category') renderCategory();
   if (name === 'checkout') renderCheckout();
   if (name === 'orders') renderOrders();
-  if (name === 'account') renderAccount();
+  if (name === 'account') {
+    renderAccount();
+    notifSeen = Date.now();
+    write('kh_notif_seen', notifSeen);
+    setTimeout(renderNotifDot, 50);
+    loadCustNotifs();
+  }
   if (name === 'support') renderSupport();
   if (name === 'admin') renderAdmin();
   renderCartBar();
@@ -763,4 +822,14 @@ if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', bootAll);
 } else {
   bootAll();
+}
+
+/* الإشعارات: بنجيبها أول ما التطبيق يفتح عشان العدّاد يبان */
+function bootNotifs() {
+  if (typeof loadCustNotifs === 'function') setTimeout(() => { loadCustNotifs().catch(() => {}); }, 700);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootNotifs);
+} else {
+  bootNotifs();
 }
