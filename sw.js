@@ -1,6 +1,6 @@
 /* خدمة التطبيق — تفتح من غير نت، وتخلي التطبيق يتثبت على الشاشة الرئيسية */
-const VERSION = 'kayan-shop-v5';
-const SHELL = ['./app.html', './manifest.webmanifest', './icon.svg', './chatbot.js', './admin.js'];
+const VERSION = 'kayan-shop-v6';
+const SHELL = ['./app.html', './manifest.webmanifest', './icon.svg', './chatbot.js', './admin.js', './supa.js'];
 const SHELL_PATHS = new Set(SHELL.map((p) => new URL(p, self.location).pathname));
 
 self.addEventListener('install', (e) => {
