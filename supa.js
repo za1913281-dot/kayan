@@ -218,3 +218,24 @@ async function supaDriverStats(driverId) {
   const r = await supaAuthCall('/rest/v1/rpc/driver_stats', { method: 'POST', body: { p_driver: driverId } });
   return r && !r.error ? r : null;
 }
+
+/* ===== الإشعارات ===== */
+async function supaNotifs(audience) {
+  const rows = await supaCall('/rest/v1/notifications?audience=eq.' + encodeURIComponent(audience) +
+    '&select=id,body,created_at&order=created_at.desc&limit=50');
+  return Array.isArray(rows) ? rows : [];
+}
+
+async function supaNotifsAdmin() {
+  const rows = await supaAuthCall('/rest/v1/notifications?select=id,audience,body,sent_by,created_at&order=created_at.desc&limit=50');
+  return Array.isArray(rows) ? rows : null;
+}
+
+async function supaSendNotif(audience, body) {
+  const s = (typeof supaSession === 'function') ? supaSession() : null;
+  const r = await supaAuthCall('/rest/v1/notifications', {
+    method: 'POST', headers: { Prefer: 'return=minimal' },
+    body: { audience: audience, body: String(body || '').trim(), sent_by: (s && s.email) || 'admin' }
+  });
+  return r !== null;
+}
