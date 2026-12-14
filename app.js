@@ -572,6 +572,7 @@ function renderAdmin() {
 
 function go(name) {
   route = name;
+  document.body.classList.toggle('ad-mode', name === 'admin');
   $$('.page').forEach((p) => p.classList.toggle('on', p.id === 'page-' + name));
   $$('.navbtn').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
   if (name === 'home') renderHome();
