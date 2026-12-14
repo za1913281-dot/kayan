@@ -69,6 +69,8 @@ img{display:block;max-width:100%}
 .navbtn svg{width:21px;height:21px;stroke-width:1.7}
 .navbtn span{font-size:9.5px;font-weight:600;line-height:1}
 .navbtn.on{color:var(--brand);background:var(--brand-soft)}
+.navbtn.has-new{color:var(--brand)}
+.navbtn .dot[hidden]{display:none}
 .navbtn .dot{
   position:absolute;transform:translate(16px,-4px);
   min-width:15px;height:15px;border-radius:8px;background:var(--brand);color:#fff;
@@ -340,6 +342,11 @@ body.ad-mode main{padding-top:14px}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg>
       <span>حسابي</span>
     </button>
+    <button class="navbtn" data-go="notifs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a5 5 0 0 0-5 5v3l-2 4h14l-2-4V8a5 5 0 0 0-5-5z"/><path d="M10 18a2 2 0 0 0 4 0"/></svg>
+      <span>إشعارات</span>
+      <i class="dot" id="notifDot" hidden></i>
+    </button>
     <button class="navbtn" data-go="support">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 16 0"/><path d="M4 13v4a2 2 0 0 0 2 2h1v-6H6a2 2 0 0 0-2 2z"/><path d="M20 13v4a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2z"/></svg>
       <span>الدعم</span>
@@ -363,6 +370,7 @@ body.ad-mode main{padding-top:14px}
   <section class="page" id="page-orders"></section>
   <section class="page" id="page-account"></section>
   <section class="page" id="page-support"></section>
+  <section class="page" id="page-notifs"></section>
   <section class="page" id="page-admin"></section>
 </main>
 
@@ -378,7 +386,7 @@ body.ad-mode main{padding-top:14px}
 <div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
 <div class="toast" id="toast"><span id="toastText"></span></div>
 
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 <script src="chatbot.js?v=4"></script>
 <script src="supa.js?v=9"></script>
 <script src="admin.js?v=18"></script>
