@@ -255,6 +255,43 @@ textarea.input{min-height:74px;resize:vertical;line-height:1.6}
 .chat-input input:focus{border-color:var(--brand)}
 .chat-input button{width:44px;height:44px;border-radius:12px;background:var(--brand);color:#fff;display:grid;place-items:center;flex:none}
 .chat-input button svg{width:19px;height:19px}
+/* ===== لوحة الإدارة — شكل مختلف عن شاشات العميل ===== */
+.ad-top{display:flex;align-items:center;gap:10px;background:#17171C;color:#fff;border-radius:14px;padding:12px 13px;margin-bottom:14px}
+.ad-title{font-size:15px;font-weight:800;flex:1}
+.ad-badge{font-size:10px;font-weight:800;background:#C8A24A;color:#22190A;border-radius:20px;padding:3px 9px}
+.ad-back{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;flex:none}
+.ad-back svg{width:16px;height:16px}
+.ad-stats{display:flex;gap:8px;margin-bottom:14px}
+.ad-stat{flex:1;background:#17171C;color:#fff;border-radius:12px;padding:10px 8px;text-align:center}
+.ad-stat b{display:block;font-size:17px;font-weight:800}
+.ad-stat span{font-size:10.5px;opacity:.75}
+.ad-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ad-tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 12px;text-align:start;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 8px rgba(42,27,18,.05)}
+.ad-tile:active{transform:scale(.985)}
+.ad-ic{width:38px;height:38px;border-radius:11px;background:#17171C;color:#F2C879;display:grid;place-items:center}
+.ad-ic svg{width:19px;height:19px}
+.ad-tile-t{font-size:13.5px;font-weight:800;color:var(--ink)}
+.ad-tile-s{font-size:10.5px;color:var(--ink-45)}
+.ad-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:9px}
+.ad-click{width:100%;text-align:start}
+.ad-row1{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.ad-row1 b{font-size:13.5px}
+.ad-sub{font-size:11.5px;color:var(--ink-45);line-height:1.6}
+.ad-actions{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.ad-thumb{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;background:#F2E7D5}
+.ad-in{padding:7px 9px;font-size:13px}
+.ad-price{width:78px;text-align:center}
+.ad-empty{background:#fff;border:1px dashed var(--line);border-radius:13px;padding:22px 14px;text-align:center}
+.ad-empty-ic{width:34px;height:34px;border-radius:50%;background:#F2E7D5;color:#8C7A63;margin:0 auto 8px}
+.ad-empty-t{font-size:13.5px;font-weight:800;margin-bottom:4px}
+.ad-empty-s{font-size:11.5px;color:var(--ink-45);line-height:1.6}
+.ad-chat{background:#fff;border:1px solid var(--line);border-radius:13px;padding:11px;max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;margin-bottom:10px}
+.ad-msg{max-width:82%;padding:8px 11px;border-radius:12px;font-size:12.5px;line-height:1.6;position:relative}
+.ad-msg.them{background:#F5EFE3;align-self:flex-start;border-bottom-right-radius:4px}
+.ad-msg.me{background:var(--brand);color:#fff;align-self:flex-end;border-bottom-left-radius:4px}
+.ad-ts{display:block;font-size:9px;opacity:.6;margin-top:3px}
+.msg.admin{background:#17171C;color:#fff;align-self:flex-start}
+
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chips button{font-size:11px;font-weight:700;color:var(--brand);background:#fff;border:1px solid #F6D9D4;border-radius:20px;padding:5px 10px;line-height:1.2}
 
@@ -326,7 +363,8 @@ textarea.input{min-height:74px;resize:vertical;line-height:1.6}
 <div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
 <div class="toast" id="toast"><span id="toastText"></span></div>
 
-<script src="app.js?v=8"></script>
-<script src="chatbot.js?v=2"></script>
+<script src="app.js?v=9"></script>
+<script src="chatbot.js?v=3"></script>
+<script src="admin.js?v=1"></script>
 </body>
 </html>
