@@ -153,7 +153,7 @@ function admProducts() {
         <div class="ad-actions">
           <label class="mini ghost" for="img-${esc(p.id)}">غيّر الصورة</label>
           <input id="img-${esc(p.id)}" type="file" accept="image/*" data-adm-img="${esc(p.id)}" style="display:none" />
-          <span class="ad-sub">${p.available === false ? 'مش متاح' : 'متاح'}</span>
+          <button class="mini ${p.available === false ? 'bad' : 'ok'}" data-adm-avail="${esc(p.id)}">${p.available === false ? 'مش متاح' : 'متاح'}</button>
         </div>
       </div>`).join('')}
     <button class="btn" id="admSaveProducts" style="width:100%;margin-top:8px">حفظ التعديلات</button>`;
@@ -382,6 +382,15 @@ function renderAdminApp() {
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
+  }));
+  $$('#page-admin [data-adm-avail]').forEach((b) => b.addEventListener('click', () => {
+    const p = products.find((x) => x.id === b.dataset.admAvail);
+    if (!p) return;
+    p.available = p.available === false;
+    if (!write(K.products, products)) { p.available = p.available === false; toast('مساحة الجهاز امتلت'); return; }
+    if (p.available === false && cart && cart[p.id]) { delete cart[p.id]; write(K.cart, cart); }
+    renderAdminApp();
+    toast(p.available === false ? 'الصنف بقى مش متاح' : 'الصنف رجع متاح');
   }));
   const addDrv = $('#admAddDriver');
   if (addDrv) addDrv.addEventListener('click', () => { admScreen = 'driverNew'; renderAdminApp(); });
