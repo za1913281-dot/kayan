@@ -151,19 +151,20 @@ function admOrders() {
       <div class="ad-card">
         <div class="ad-row1">
           <b>${esc(o.code)}</b>
-          <span class="chip ${(STATUS[o.status] || STATUS.new).cls}">${(STATUS[o.status] || STATUS.new).label}</span>
+          <span class="chip ${admSt(o.status).cls}">${admSt(o.status).label}</span>
           <b style="margin-inline-start:auto">${money(o.total)}</b>
         </div>
         <div class="ad-sub">${esc(o.name)} · <span dir="ltr">${esc(o.phone)}</span></div>
         <div class="ad-sub">${esc(o.address)}</div>
         <div class="ad-sub">${(o.items || []).map((i) => esc(i.name) + ' ×' + ar(i.qty)).join(' · ')}</div>
+        ${o.driverName ? `<div class="ad-sub"><b>المندوب: ${esc(o.driverName)}</b></div>` : ''}
         <div class="ad-actions">
           ${o.status === 'new' ? `<button class="mini ok" data-adm-act="accept" data-id="${esc(o.id)}">اقبل</button><button class="mini bad" data-adm-act="reject" data-id="${esc(o.id)}">ارفض</button>` : ''}
           ${o.status === 'accepted' ? `<button class="mini blue" data-adm-act="deliver" data-id="${esc(o.id)}">اتسلّم</button>` : ''}
           <button class="mini ghost" data-adm-chat="${esc(o.phone)}">كلّمه</button>
           ${o.status !== 'delivered' && o.status !== 'rejected' ? `<select class="input ad-in" data-adm-assign="${esc(o.id)}" style="padding:5px 7px;font-size:11.5px">
             <option value="">إسناد مندوب…</option>
-            ${admDriversList().filter((d) => d.active !== false).map((d) => `<option value="${esc(d.id)}" ${o.driverId === d.id ? 'selected' : ''}>${esc(d.name || d.phone)}</option>`).join('')}
+            ${admDriversForAssign().filter((d) => d.active !== false).map((d) => `<option value="${esc(d.id)}" ${o.driverId === d.id ? 'selected' : ''}>${esc(d.name || d.phone)} — ${d.busy ? 'شايل أوردر (' + ar(d.n) + ')' : 'فاضي'}</option>`).join('')}
           </select>` : ''}
         </div>
       </div>`).join('') : admEmpty('مفيش طلبات لسه', 'أول ما عميل يعمل أوردر هيظهر هنا على طول.')}`;
@@ -231,7 +232,7 @@ function admCustomer(phone) {
     <button class="btn ghost sm" data-adm-chat="${esc(phone)}" style="width:100%;margin-bottom:12px">افتح الشات معاه</button>
     ${hisOrders.map((o) => `
       <div class="ad-card">
-        <div class="ad-row1"><b>${esc(o.code)}</b><span class="chip ${(STATUS[o.status] || STATUS.new).cls}">${(STATUS[o.status] || STATUS.new).label}</span><b style="margin-inline-start:auto">${money(o.total)}</b></div>
+        <div class="ad-row1"><b>${esc(o.code)}</b><span class="chip ${admSt(o.status).cls}">${admSt(o.status).label}</span><b style="margin-inline-start:auto">${money(o.total)}</b></div>
         <div class="ad-sub">${(o.items || []).map((i) => esc(i.name) + ' ×' + ar(i.qty)).join(' · ')}</div>
       </div>`).join('')}`;
 }
@@ -309,6 +310,12 @@ async function admCreateDriver() {
   const rec = { id: 'd' + Date.now(), name, phone, email, pass: creds, active: true, createdAt: Date.now() };
   list.push(rec);
   if (!admWrite(ADM_DRIVERS_KEY, list)) { toast('مساحة الجهاز امتلت'); return; }
+  if (typeof supaAddDriver === 'function' && typeof supaSession === 'function' && supaSession()) {
+    const row = await supaAddDriver(name, phone, email);
+    if (row) { rec.remoteId = row.id; admWrite(ADM_DRIVERS_KEY, list); }
+    const drv = typeof supaAdminDrivers === 'function' ? await supaAdminDrivers() : null;
+    if (Array.isArray(drv)) admRemoteDrivers = drv;
+  }
   admScreen = 'drivers';
   renderAdminApp();
   toast('حساب المندوب اتعمل');
@@ -353,7 +360,7 @@ function admDriverPage(driverId) {
     <div class="section-title">أوردراته</div>
     ${mine.length ? mine.map((o) => `
       <div class="ad-card">
-        <div class="ad-row1"><b>${esc(o.code)}</b><span class="chip ${(STATUS[o.status] || STATUS.new).cls}">${(STATUS[o.status] || STATUS.new).label}</span><b style="margin-inline-start:auto">${money(o.total)}</b></div>
+        <div class="ad-row1"><b>${esc(o.code)}</b><span class="chip ${admSt(o.status).cls}">${admSt(o.status).label}</span><b style="margin-inline-start:auto">${money(o.total)}</b></div>
         <div class="ad-sub">${esc(o.name)} · ${esc(o.address)}</div>
       </div>`).join('') : '<p class="hint">لسه مفيش أوردرات مسندة له.</p>'}`;
 }
@@ -389,7 +396,37 @@ function admThreadView(phone) {
 
 /* ---------- الرسم ---------- */
 let admRemoteOrders = null;
+let admRemoteDrivers = null;
 let admLoading = false;
+
+/* حالات زيادة خاصة بالإسناد (لو STATUS القديم مالوش ليبل) */
+const ADM_STATUS_EXTRA = {
+  assigned: { label: 'اتسند لمندوب', cls: 'accepted' },
+  queued: { label: 'في الطابور', cls: 'new' },
+  picked: { label: 'مع المندوب', cls: 'accepted' }
+};
+function admSt(s) { return (typeof STATUS !== 'undefined' && STATUS[s]) || ADM_STATUS_EXTRA[s] || (typeof STATUS !== 'undefined' ? STATUS.new : { label: s, cls: 'new' }); }
+
+function admDriversForAssign() {
+  if (admRemoteDrivers && admRemoteDrivers.length) {
+    return admRemoteDrivers.map((d) => ({
+      id: d.id, name: d.name, phone: d.phone, active: !d.suspended,
+      busy: Number(d.active_orders) > 0, n: Number(d.active_orders) || 0, remote: true
+    }));
+  }
+  return admDriversList().map((d) => ({ id: d.id, name: d.name, phone: d.phone, active: d.active !== false, busy: false, n: 0 }));
+}
+
+async function admLoadRemote() {
+  if (typeof supaSession !== 'function' || !supaSession()) return;
+  const [rows, drv] = await Promise.all([
+    typeof supaAdminOrders === 'function' ? supaAdminOrders() : null,
+    typeof supaAdminDrivers === 'function' ? supaAdminDrivers() : null
+  ]);
+  if (Array.isArray(rows)) admRemoteOrders = rows;
+  if (Array.isArray(drv)) admRemoteDrivers = drv;
+  if (route === 'admin') renderAdminApp();
+}
 
 function admUnlockedNow() {
   if (adminUnlocked) return true;
@@ -553,8 +590,26 @@ function renderAdminApp() {
     renderAdminApp();
     toast(d.active ? 'المندوب رجع نشط' : 'حساب المندوب اتوقف');
   }));
-  $$('#page-admin [data-adm-assign]').forEach((sel) => sel.addEventListener('change', () => {
-    const o = orders.find((x) => x.id === sel.dataset.admAssign);
+  $$('#page-admin [data-adm-assign]').forEach((sel) => sel.addEventListener('change', async () => {
+    const id = sel.dataset.admAssign;
+    const remote = (admRemoteOrders || []).find((x) => x.id === id);
+    if (remote && typeof supaAssignOrder === 'function' && sel.value) {
+      sel.disabled = true;
+      const res = await supaAssignOrder(id, sel.value);
+      sel.disabled = false;
+      if (!res) { toast('مش قادر أسند الأوردر'); renderAdminApp(); return; }
+      remote.driverId = sel.value;
+      remote.driverName = res.driver;
+      remote.status = res.status;
+      if (typeof supaAdminDrivers === 'function') {
+        const drv = await supaAdminDrivers();
+        if (Array.isArray(drv)) admRemoteDrivers = drv;
+      }
+      renderAdminApp();
+      toast(res.status === 'queued' ? 'المندوب شايل أوردر — الأوردر دخل الطابور' : 'الأوردر اتسند لـ ' + res.driver);
+      return;
+    }
+    const o = orders.find((x) => x.id === id);
     if (!o) return;
     o.driverId = sel.value || null;
     write(K.orders, orders);
@@ -575,16 +630,10 @@ function renderAdminApp() {
     if (typeof supaSignOut === 'function') supaSignOut();
     renderAdminApp();
   });
-  /* تحميل أوردرات السيرفر أول مرة (بعد الدخول) */
-  if (!admRemoteOrders && !admLoading && typeof supaAdminOrders === 'function' && typeof supaSession === 'function' && supaSession()) {
+  /* تحميل أوردرات ومناديب السيرفر أول مرة (بعد الدخول) */
+  if (!admRemoteOrders && !admLoading && typeof supaSession === 'function' && supaSession()) {
     admLoading = true;
-    supaAdminOrders().then((rows) => {
-      admLoading = false;
-      if (Array.isArray(rows)) {
-        admRemoteOrders = rows;
-        if (route === 'admin') renderAdminApp();
-      }
-    }).catch(() => { admLoading = false; });
+    admLoadRemote().catch(() => {}).then(() => { admLoading = false; });
   }
 }
 
