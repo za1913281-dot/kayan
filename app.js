@@ -415,6 +415,12 @@ async function syncOrderStatuses() {
     if (r.status && o.status !== r.status) { o.status = r.status; changed = true; }
     if (r.driverId && o.driverId !== r.driverId) { o.driverId = r.driverId; changed = true; }
     if (r.driverName && o.driverName !== r.driverName) { o.driverName = r.driverName; changed = true; }
+    if (r.status === 'delivered' && !o.driverRating && typeof supaCall === 'function') {
+      try {
+        const rv = await supaCall('/rest/v1/rpc/driver_rating_for', { method: 'POST', body: { p_code: o.code, p_phone: String(o.phone).replace(/[^0-9]/g, '') } });
+        if (rv && rv.stars) { o.driverRating = { stars: rv.stars, comment: rv.comment || '', ts: Date.now() }; changed = true; }
+      } catch (e) {}
+    }
   }
   if (changed) { write(K.orders, orders); }
   return changed;
@@ -514,12 +520,21 @@ function openDriverRating(orderId) {
     drvStars = Number(b.dataset.dstar);
     $$('#drvStars [data-dstar]').forEach((x) => { x.style.color = Number(x.dataset.dstar) <= drvStars ? '#D9A13B' : '#E4D9C6'; });
   }));
-  $('#drvSaveRating').addEventListener('click', () => {
+  $('#drvSaveRating').addEventListener('click', async () => {
     if (!drvStars) { toast('اختار النجوم الأول'); return; }
-    o.driverRating = { stars: drvStars, comment: ($('#drvComment').value || '').trim(), ts: Date.now() };
+    const comment = ($('#drvComment').value || '').trim();
+    o.driverRating = { stars: drvStars, comment: comment, ts: Date.now() };
     write(K.orders, orders);
     closeSheet();
     renderOrders();
+    if (typeof supaCall === 'function' && o.code && o.phone) {
+      const r = await supaCall('/rest/v1/rpc/rate_driver', {
+        method: 'POST',
+        body: { p_code: o.code, p_phone: String(o.phone).replace(/[^0-9]/g, ''), p_stars: drvStars, p_comment: comment }
+      });
+      toast(r && r.ok ? 'شكرًا — تقييمك للمندوب اتسجل' : 'التقييم اتحفظ على الجهاز، والسيرفر مش راضي يستقبله دلوقتي');
+      return;
+    }
     toast('شكرًا — تقييمك للمندوب اتسجل');
   });
 }
