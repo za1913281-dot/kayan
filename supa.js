@@ -111,7 +111,7 @@ async function supaTrackOrder(code, phone) {
   });
   if (!Array.isArray(rows) || !rows.length) return null;
   const r = rows[0];
-  return { code: r.code, status: r.status, total: Number(r.total), items: r.items, createdAt: Date.parse(r.created_at) || Date.now() };
+  return { code: r.code, status: r.status, total: Number(r.total), items: r.items, driverId: r.driver_id || null, driverName: r.driver_name || null, createdAt: Date.parse(r.created_at) || Date.now() };
 }
 
 /* أول ما الصفحة تحمّل: نحدّث الأسعار والإتاحة من الداتابيز (لو الشبكة رجّعت) */
