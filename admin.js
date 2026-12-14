@@ -68,6 +68,28 @@ function admTime(ts) {
 
 
 /* ===== تقييمات المناديب ===== */
+function admDrvRemoteStats(driverId) {
+  if (admDrvStats[driverId]) return admDrvStats[driverId];
+  const local = admDriversList().find((x) => x.id === driverId);
+  if (local && local.remoteId && admDrvStats[local.remoteId]) return admDrvStats[local.remoteId];
+  return null;
+}
+
+function admDrvRemoteId(driverId) {
+  const local = admDriversList().find((x) => x.id === driverId);
+  return (local && local.remoteId) || (admDrvStats[driverId] ? driverId : null);
+}
+
+function admDrvRatingText(driverId) {
+  const st = admDrvRemoteStats(driverId);
+  if (st) {
+    if (!st.count) return 'لسه مفيش تقييم';
+    return admStars(st.avg) + ' ' + Number(st.avg).toFixed(1) + ' (' + ar(st.count) + ' تقييم)';
+  }
+  const local = admDriverStats(driverId);
+  return admRatingLine(local);
+}
+
 function admDriverStats(driverId) {
   const list = (typeof orders !== 'undefined' ? orders : []);
   const mine = list.filter((o) => o.driverId === driverId);
@@ -459,6 +481,9 @@ function admDriversScreen() {
     <button class="btn" id="admAddDriver" style="width:100%;margin-bottom:12px">+ إضافة مندوب</button>
     ${list.length ? list.map((d) => {
       const st = admDriverStats(d.id);
+      const rs = admDrvRemoteStats(d.id);
+      const deliveredN = rs && typeof rs.delivered === 'number' ? rs.delivered : st.delivered;
+      const activeN = rs && typeof rs.active_orders === 'number' ? rs.active_orders : st.active;
       return `
       <div class="ad-card">
         <button class="ad-click" data-adm-driver="${esc(d.id)}" style="display:block;width:100%;text-align:start">
@@ -469,13 +494,13 @@ function admDriversScreen() {
                 <span class="chip ${d.active === false ? 'rejected' : 'delivered'}" style="margin-inline-start:auto">${d.active === false ? 'موقوف' : 'نشط'}</span>
               </div>
               <div class="ad-sub" dir="ltr" style="text-align:start">${esc(d.phone || '')}</div>
-              <div class="ad-sub" style="color:#B8860B;font-weight:700">${admRatingLine(st)}</div>
+              <div class="ad-sub" style="color:#B8860B;font-weight:700">${admDrvRatingText(d.id)}</div>
             </div>
           </div>
         </button>
         <div class="ad-actions">
           <button class="mini ${d.active === false ? 'ok' : 'bad'}" data-adm-susp="${esc(d.id)}">${d.active === false ? 'تنشيط' : 'إيقاف'}</button>
-          <span class="ad-sub">${ar(st.delivered)} أوردر مسلّم · ${ar(st.active)} معاه دلوقتي</span>
+          <span class="ad-sub">${ar(deliveredN)} أوردر مسلّم · ${ar(activeN)} معاه دلوقتي</span>
         </div>
       </div>`;
     }).join('') : admEmpty('مفيش مناديب مسجلين', 'دوس «إضافة مندوب» واعمل حساب للمندوب بإيميل وباسورد — وبعدها هيدخل بيهم من تطبيق المندوب.')}
@@ -546,6 +571,12 @@ function admDriverPage(driverId) {
   const d = admDriversList().find((x) => x.id === driverId);
   if (!d) return admHead('مندوب', 'drivers') + admEmpty('المندوب مش موجود', '');
   const st = admDriverStats(d.id);
+  const rs = admDrvRemoteStats(d.id);
+  const rDelivered = rs && typeof rs.delivered === 'number' ? rs.delivered : st.delivered;
+  const rActive = rs && typeof rs.active_orders === 'number' ? rs.active_orders : st.active;
+  const rCount = rs ? Number(rs.count) || 0 : st.ratings;
+  const rAvg = rs ? Number(rs.avg) || 0 : (st.avg || 0);
+  const rComments = rs && Array.isArray(rs.comments) ? rs.comments : [];
   const mine = (typeof orders !== 'undefined' ? orders : []).filter((o) => o.driverId === d.id);
   return `
     ${admHead(d.name || 'مندوب', 'drivers')}
@@ -565,12 +596,12 @@ function admDriverPage(driverId) {
       </div>
     </div>
     <div class="ad-stats">
-      <div class="ad-stat"><b>${ar(st.delivered)}</b><span>أوردر مسلّم</span></div>
-      <div class="ad-stat"><b>${ar(st.active)}</b><span>معاه دلوقتي</span></div>
-      <div class="ad-stat"><b>${st.ratings ? st.avg.toFixed(1) : '—'}</b><span>${st.ratings ? ar(st.ratings) + ' تقييم' : 'لسه مفيش تقييم'}</span></div>
+      <div class="ad-stat"><b>${ar(rDelivered)}</b><span>أوردر مسلّم</span></div>
+      <div class="ad-stat"><b>${ar(rActive)}</b><span>معاه دلوقتي</span></div>
+      <div class="ad-stat"><b>${rCount ? rAvg.toFixed(1) : '—'}</b><span>${rCount ? ar(rCount) + ' تقييم' : 'لسه مفيش تقييم'}</span></div>
     </div>
     <div class="section-title">تقييم العملاء</div>
-    ${st.ratings ? `<div class="ad-card"><div style="color:#B8860B;font-size:20px">${admStars(st.avg)}</div><div class="ad-sub">متوسط ${st.avg.toFixed(1)} من ٥ · ${ar(st.ratings)} تقييم</div></div>` : admEmpty('لسه مفيش تقييم', 'أول ما عميل يقيّم مندوب بعد التسليم، تقييمه يظهر هنا.')}
+    ${rCount ? `<div class="ad-card"><div style="color:#B8860B;font-size:20px">${admStars(rAvg)}</div><div class="ad-sub">متوسط ${rAvg.toFixed(1)} من ٥ · ${ar(rCount)} تقييم</div>${rComments.length ? rComments.map((c) => `<div class="ad-sub" style="border-top:1px dashed #e9ddc9;margin-top:9px;padding-top:9px"><b style="color:#B8860B">${admStars(c.stars)}</b><div style="margin-top:3px">${esc(c.comment || '')}</div></div>`).join('') : ''}</div>` : admEmpty('لسه مفيش تقييم', 'أول ما عميل يقيّم مندوب بعد التسليم، تقييمه يظهر هنا.')}
     ${st.comments.length ? st.comments.map((c) => `
       <div class="ad-card">
         <div class="ad-row1"><b style="color:#B8860B">${'★'.repeat(c.stars)}</b><span class="ad-sub" style="margin-inline-start:auto">${esc(c.code)}</span></div>
@@ -618,6 +649,7 @@ function admThreadView(phone) {
 let admRemoteOrders = null;
 let admRemoteDrivers = null;
 let admNotifs = null;
+let admDrvStats = {};
 let admNotifAud = 'drivers';
 let admLoading = false;
 
@@ -649,6 +681,12 @@ async function admLoadRemote() {
   if (Array.isArray(rows)) admRemoteOrders = rows;
   if (Array.isArray(drv)) admRemoteDrivers = drv;
   if (Array.isArray(nf)) admNotifs = nf;
+  if (Array.isArray(drv) && typeof supaDriverStats === 'function') {
+    const pairs = await Promise.all(drv.map(async (d) => [d.id, await supaDriverStats(d.id)]));
+    const map = {};
+    pairs.forEach(([id, st]) => { if (st) map[id] = st; });
+    admDrvStats = map;
+  }
   if (typeof admLoadProductsRemote === 'function') await admLoadProductsRemote();
   if (route === 'admin') renderAdminApp();
 }
@@ -718,6 +756,10 @@ function renderAdminApp() {
     admScreen = b.dataset.admGo;
     if (admScreen === 'home') admThread = null;
     renderAdminApp();
+    /* شاشة الأوردرات والمناديب بتقرا من السيرفر كل مرة عشان الحالة متبقى قديمة */
+    if ((admScreen === 'orders' || admScreen === 'drivers') && typeof supaSession === 'function' && supaSession()) {
+      admLoadRemote().catch(() => {});
+    }
   }));
   $$('#page-admin [data-adm-cust]').forEach((b) => b.addEventListener('click', () => {
     admThread = b.dataset.admCust; admScreen = 'customer'; renderAdminApp();
