@@ -338,3 +338,8 @@ function admSend() {
   admThreadPush(admThread, { role: 'admin', text, ts: Date.now(), seen: true });
   renderAdminApp();
 }
+
+/* لو الصفحة فتحت على #/admin قبل ما الملف ده يتحمّل — نرسم اللوحة دلوقتي */
+try {
+  if (typeof route !== 'undefined' && route === 'admin' && document.querySelector('#page-admin')) renderAdminApp();
+} catch (e) {}
