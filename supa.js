@@ -160,6 +160,7 @@ async function supaAdminOrders() {
   return rows.map((r) => ({
     id: r.id, code: r.code, name: r.customer_name, phone: r.phone, address: r.address,
     items: r.items || [], total: Number(r.total), status: r.status,
+    driverId: r.driver_id || null, driverName: r.driver_name || null,
     createdAt: Date.parse(r.created_at) || 0, remote: true
   }));
 }
@@ -169,4 +170,39 @@ async function supaSetOrderStatus(id, status) {
     method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { status }
   });
   return rows !== null;
+}
+
+/* ===== المناديب والإسناد ===== */
+async function supaAdminDrivers() {
+  const rows = await supaAuthCall('/rest/v1/rpc/admin_drivers', { method: 'POST', body: {} });
+  return Array.isArray(rows) ? rows : null;
+}
+
+async function supaAddDriver(name, phone, email) {
+  const rows = await supaAuthCall('/rest/v1/drivers', {
+    method: 'POST', headers: { Prefer: 'return=representation' },
+    body: { name: String(name || '').trim(), phone: String(phone || '').trim(), email: String(email || '').trim().toLowerCase() || null }
+  });
+  return Array.isArray(rows) && rows.length ? rows[0] : null;
+}
+
+async function supaAssignOrder(orderId, driverId) {
+  const r = await supaAuthCall('/rest/v1/rpc/assign_order', {
+    method: 'POST', body: { p_order: orderId, p_driver: driverId }
+  });
+  return r && r.status ? r : null;
+}
+
+async function supaDriverDeliver(orderId) {
+  const r = await supaAuthCall('/rest/v1/rpc/driver_deliver', {
+    method: 'POST', body: { p_order: orderId }
+  });
+  return r && r.ok ? r : null;
+}
+
+async function supaDriverOrders(driverId) {
+  const rows = await supaAuthCall('/rest/v1/rpc/driver_orders', {
+    method: 'POST', body: { p_driver: driverId }
+  });
+  return Array.isArray(rows) ? rows : null;
 }
