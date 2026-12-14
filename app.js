@@ -132,7 +132,7 @@ function cartLines() {
   return Object.keys(cart).map((id) => {
     const p = products.find((x) => x.id === id);
     return p ? { p, qty: cart[id] } : null;
-  }).filter(Boolean);
+  }).filter((l) => l && l.p.available !== false);
 }
 const cartCount = () => cartLines().reduce((s, l) => s + l.qty, 0);
 const cartTotal = () => cartLines().reduce((s, l) => s + l.qty * l.p.price, 0);
@@ -146,6 +146,8 @@ function renderCartBar() {
   $('#cartTotal').textContent = ' · ' + money(cartTotal());
 }
 function addToCart(id, qty) {
+  const prod = products.find((x) => x.id === id);
+  if (!prod || prod.available === false) { toast('الصنف مش متاح دلوقتي'); return; }
   cart[id] = (cart[id] || 0) + (qty || 1);
   write(K.cart, cart);
   renderCartBar();
