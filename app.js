@@ -248,7 +248,8 @@ function renderCheckout() {
 
     <div style="background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:16px">
       ${lines.map((l) => `<div class="oline" style="font-size:13px;padding:4px 0"><span>${esc(l.p.name)} × ${ar(l.qty)}</span><b>${money(l.p.price * l.qty)}</b></div>`).join('')}
-      <div class="ototal"><span>الإجمالي</span><span>${money(cartTotal())}</span></div>
+      <div class="ototal"><span>حساب الأوردر · كاش عند الاستلام</span><span>${money(cartTotal())}</span></div>
+      <div class="ofine">غير شامل حساب التوصيل</div>
     </div>
 
     <div class="field">
@@ -274,7 +275,7 @@ function renderCheckout() {
       </div>
     </div>
     <button class="btn" id="confirmOrder" style="margin-top:6px">تأكيد الأوردر · ${money(cartTotal())}</button>
-    <p class="hint" style="text-align:center;margin-top:10px">مفيش أي دفع أونلاين. بتدفع لما يوصلك.</p>`;
+    <p class="hint" style="text-align:center;margin-top:10px">حساب الأوردر غير شامل حساب التوصيل. مفيش أي دفع أونلاين — بتدفع كاش لما يوصلك.</p>`;
 
   $('#confirmOrder').addEventListener('click', () => {
     const name = $('#fName').value.trim();
@@ -313,6 +314,7 @@ function placeOrder({ name, phone, addr }) {
       <div style="font-weight:800;font-size:16px;margin-bottom:6px">وصلنا أوردرك</div>
       <div class="done-code">${esc(order.code)}</div>
       <p class="hint" style="margin-top:8px">هنتصل بيك على ${esc(order.phone)} نتأكد العنوان، والدفع كاش عند الاستلام.</p>
+      <p class="hint" style="margin-top:4px">حساب الأوردر: ${money(order.total)} غير شامل حساب التوصيل.</p>
     </div>`);
 }
 
@@ -342,7 +344,8 @@ function renderOrders() {
         <div class="oitems">
           ${o.items.map((it) => `<div class="oline"><span>${esc(it.name)} × ${ar(it.qty)}</span><span>${money(it.price * it.qty)}</span></div>`).join('')}
         </div>
-        <div class="ototal"><span>الإجمالي · كاش عند الاستلام</span><span>${money(o.total)}</span></div>
+        <div class="ototal"><span>حساب الأوردر · كاش عند الاستلام</span><span>${money(o.total)}</span></div>
+        <div class="ofine">غير شامل حساب التوصيل</div>
         ${canRate ? `<button class="btn sm" style="margin-top:10px;width:100%" data-rate="${esc(o.id)}">قيّم طلبك ⭐</button>` : ''}
       </div>`;
     }).join('')}`;
