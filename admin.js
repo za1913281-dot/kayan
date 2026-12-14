@@ -195,11 +195,70 @@ function admDriversScreen() {
   const list = admDriversList();
   return `
     ${admHead('المناديب')}
+    <button class="btn" id="admAddDriver" style="width:100%;margin-bottom:12px">+ إضافة مندوب</button>
     ${list.length ? list.map((d) => `
       <div class="ad-card">
-        <div class="ad-row1"><b>${esc(d.name || 'مندوب')}</b><span class="ad-sub">${d.active === false ? 'موقوف' : 'شغال'}</span></div>
-        <div class="ad-sub" dir="ltr" style="text-align:start">${esc(d.phone || '')}</div>
-      </div>`).join('') : admEmpty('مفيش مناديب مسجلين', 'التطبيق مفيهوش شاشة تسجيل مندوب لحد الآن — القايمة جاهزة ومستنية أول تسجيل.')}`;
+        <div class="ad-drv">
+          <span class="ad-ava">${esc((d.name || 'م').trim().charAt(0))}</span>
+          <div style="flex:1;min-width:0">
+            <div class="ad-row1" style="margin:0"><b>${esc(d.name || 'مندوب')}</b>
+              <span class="chip ${d.active === false ? 'rejected' : 'delivered'}" style="margin-inline-start:auto">${d.active === false ? 'موقوف' : 'حساب جاهز'}</span>
+            </div>
+            <div class="ad-sub" dir="ltr" style="text-align:start">${esc(d.phone || '')}</div>
+            <div class="ad-sub" dir="ltr" style="text-align:start">${esc(d.email || '')}</div>
+            <div class="ad-sub">اتعمل ${esc(admTime(d.createdAt))}</div>
+          </div>
+        </div>
+      </div>`).join('') : admEmpty('مفيش مناديب مسجلين', 'دوس «إضافة مندوب» واعمل حساب للمندوب بإيميل وباسورد — وبعدها هيدخل بيهم من تطبيق المندوب.')}
+    <p class="hint" style="margin-top:10px">الباسورد مش بيتخزن ولا بيظهر زي ما هو: بنحفظ بصمة مشفّرة (PBKDF2) بس، ومحدش يقدر يقرا الباسورد من التطبيق.</p>`;
+}
+
+function admDriverForm() {
+  return `
+    ${admHead('إضافة مندوب', 'drivers')}
+    <div class="ad-note">الحساب ده بيتعمل من لوحة الإدارة بس. اكتب بيانات المندوب وسلّمه الإيميل والباسورد بنفسك — الباسورد مش هيتخزن ولا هيظهر تاني في التطبيق.</div>
+    <div class="ad-form">
+      <div class="field"><input class="input" id="drvName" placeholder="اسم المندوب" autocomplete="off" /></div>
+      <div class="field"><input class="input" id="drvPhone" placeholder="رقم التليفون" inputmode="tel" dir="ltr" autocomplete="off" /></div>
+      <div class="field"><input class="input" id="drvEmail" placeholder="الإيميل" inputmode="email" dir="ltr" autocomplete="off" /></div>
+      <div class="field"><input class="input" id="drvPass" placeholder="الباسورد (٨ حروف على الأقل)" type="password" dir="ltr" autocomplete="new-password" /></div>
+      <div class="field"><input class="input" id="drvPass2" placeholder="تأكيد الباسورد" type="password" dir="ltr" autocomplete="new-password" /></div>
+      <button class="btn" id="drvSave" style="width:100%">إنشاء حساب المندوب</button>
+    </div>`;
+}
+
+/* بصمة الباسورد: PBKDF2-SHA256 + ملح عشوائي — الباسورد نفسه مبيتخزنش */
+async function admHashPassword(pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iter = 120000;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, key, 256);
+  const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return { algo: 'PBKDF2-SHA256', iter, salt: hex(salt), hash: hex(bits) };
+}
+
+async function admCreateDriver() {
+  const name = ($('#drvName') || {}).value ? $('#drvName').value.trim() : '';
+  const phone = ($('#drvPhone') || {}).value ? $('#drvPhone').value.trim() : '';
+  const email = ($('#drvEmail') || {}).value ? $('#drvEmail').value.trim().toLowerCase() : '';
+  const pass = ($('#drvPass') || {}).value || '';
+  const pass2 = ($('#drvPass2') || {}).value || '';
+  if (name.length < 3) { toast('اكتب اسم المندوب'); return; }
+  if (!/^0?1\d{9}$/.test(phone.replace(/[\s-]/g, ''))) { toast('رقم التليفون مش مظبوط'); return; }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('الإيميل مش مظبوط'); return; }
+  if (pass.length < 8) { toast('الباسورد ٨ حروف على الأقل'); return; }
+  if (pass !== pass2) { toast('الباسورد مش متطابق'); return; }
+  const list = admDriversList();
+  if (list.some((d) => String(d.email).toLowerCase() === email)) { toast('الإيميل ده متسجل لمندوب تاني'); return; }
+  let creds;
+  try { creds = await admHashPassword(pass); }
+  catch (e) { toast('تعذّر تشفير الباسورد على الجهاز ده'); return; }
+  const rec = { id: 'd' + Date.now(), name, phone, email, pass: creds, active: true, createdAt: Date.now() };
+  list.push(rec);
+  if (!admWrite(ADM_DRIVERS_KEY, list)) { toast('مساحة الجهاز امتلت'); return; }
+  admScreen = 'drivers';
+  renderAdminApp();
+  toast('حساب المندوب اتعمل');
 }
 
 function admChatList() {
@@ -253,6 +312,7 @@ function renderAdminApp() {
   else if (admScreen === 'customers') html = admCustomersScreen();
   else if (admScreen === 'customer') html = admCustomer(admThread || '');
   else if (admScreen === 'drivers') html = admDriversScreen();
+  else if (admScreen === 'driverNew') html = admDriverForm();
   else if (admScreen === 'chat') html = admChatList();
   else if (admScreen === 'thread') html = admThreadView(admThread);
   else html = admHome();
@@ -323,6 +383,10 @@ function renderAdminApp() {
     };
     reader.readAsDataURL(file);
   }));
+  const addDrv = $('#admAddDriver');
+  if (addDrv) addDrv.addEventListener('click', () => { admScreen = 'driverNew'; renderAdminApp(); });
+  const saveDrv = $('#drvSave');
+  if (saveDrv) saveDrv.addEventListener('click', () => { admCreateDriver(); });
   const cf = $('#admChatForm');
   if (cf) {
     cf.addEventListener('submit', (e) => { e.preventDefault(); admSend(); });
