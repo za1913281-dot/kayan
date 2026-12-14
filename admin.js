@@ -15,7 +15,7 @@ let admThread = null;
 function admRead(key, def) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
 function admWrite(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch (e) { return false; } }
 
-function admDrivers() { return admRead(ADM_DRIVERS_KEY, []); }
+function admDriversList() { return admRead(ADM_DRIVERS_KEY, []); }
 
 /* العملاء بيتجمعوا من الأوردرات (كل تليفون = عميل) */
 function admCustList() {
@@ -191,8 +191,8 @@ function admCustomer(phone) {
       </div>`).join('')}`;
 }
 
-function admDrivers() {
-  const list = admDrivers();
+function admDriversScreen() {
+  const list = admDriversList();
   return `
     ${admHead('المناديب')}
     ${list.length ? list.map((d) => `
@@ -252,7 +252,7 @@ function renderAdminApp() {
   else if (admScreen === 'products') html = admProducts();
   else if (admScreen === 'customers') html = admCustomersScreen();
   else if (admScreen === 'customer') html = admCustomer(admThread || '');
-  else if (admScreen === 'drivers') html = admDrivers();
+  else if (admScreen === 'drivers') html = admDriversScreen();
   else if (admScreen === 'chat') html = admChatList();
   else if (admScreen === 'thread') html = admThreadView(admThread);
   else html = admHome();
