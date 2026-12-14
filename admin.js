@@ -475,7 +475,7 @@ function admCustomer(phone) {
 }
 
 function admDriversScreen() {
-  const list = admDriversList();
+  const list = admDriversAll();
   return `
     ${admHead('المناديب')}
     <button class="btn" id="admAddDriver" style="width:100%;margin-bottom:12px">+ إضافة مندوب</button>
@@ -568,7 +568,7 @@ async function admCreateDriver() {
 
 
 function admDriverPage(driverId) {
-  const d = admDriversList().find((x) => x.id === driverId);
+  const d = admDriversAll().find((x) => x.id === driverId);
   if (!d) return admHead('مندوب', 'drivers') + admEmpty('المندوب مش موجود', '');
   const st = admDriverStats(d.id);
   const rs = admDrvRemoteStats(d.id);
@@ -660,6 +660,13 @@ const ADM_STATUS_EXTRA = {
   picked: { label: 'مع المندوب', cls: 'accepted' }
 };
 function admSt(s) { return (typeof STATUS !== 'undefined' && STATUS[s]) || ADM_STATUS_EXTRA[s] || (typeof STATUS !== 'undefined' ? STATUS.new : { label: s, cls: 'new' }); }
+
+function admDriversAll() {
+  if (admRemoteDrivers && admRemoteDrivers.length) {
+    return admRemoteDrivers.map((d) => ({ id: d.id, name: d.name, phone: d.phone, email: d.email, active: !d.suspended, remote: true, active_orders: Number(d.active_orders) || 0 }));
+  }
+  return admDriversList().map((d) => ({ id: d.id, name: d.name, phone: d.phone, email: d.email, active: d.active !== false, remote: false, active_orders: 0 }));
+}
 
 function admDriversForAssign() {
   if (admRemoteDrivers && admRemoteDrivers.length) {
@@ -872,9 +879,23 @@ function renderAdminApp() {
   $$('#page-admin [data-adm-driver]').forEach((b) => b.addEventListener('click', () => {
     admThread = b.dataset.admDriver; admScreen = 'driver'; renderAdminApp();
   }));
-  $$('#page-admin [data-adm-susp]').forEach((b) => b.addEventListener('click', () => {
+  $$('#page-admin [data-adm-susp]').forEach((b) => b.addEventListener('click', async () => {
+    const id = b.dataset.admSusp;
+    const remote = (admRemoteDrivers || []).find((x) => x.id === id);
+    if (remote && typeof supaAuthCall === 'function') {
+      b.disabled = true;
+      const r = await supaAuthCall('/rest/v1/drivers?id=eq.' + encodeURIComponent(id), {
+        method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { suspended: !remote.suspended }
+      });
+      b.disabled = false;
+      if (r === null) { toast('مش قادر أغيّر حالة المندوب'); return; }
+      remote.suspended = !remote.suspended;
+      renderAdminApp();
+      toast(remote.suspended ? 'حساب المندوب اتوقف' : 'المندوب رجع نشط');
+      return;
+    }
     const list = admDriversList();
-    const d = list.find((x) => x.id === b.dataset.admSusp);
+    const d = list.find((x) => x.id === id);
     if (!d) return;
     d.active = d.active === false;
     if (!admWrite(ADM_DRIVERS_KEY, list)) { toast('تعذّر الحفظ'); return; }
