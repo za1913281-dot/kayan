@@ -431,6 +431,27 @@ async function syncOrderStatuses() {
   return changed;
 }
 
+function renderNotifs() {
+  const page = $('#page-notifs');
+  const list = custNotifs || [];
+  page.innerHTML = `
+    ${backBtn()}
+    <h1>الإشعارات</h1>
+    <p class="hint" style="margin-bottom:14px">كل اللي المحل بعته لك، الأحدث الأول.</p>
+    ${list.length ? list.map((x) => {
+      const ts = Date.parse(x.created_at) || 0;
+      const d = new Date(ts);
+      const when = isNaN(d) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+      return `<div class="ocard" style="padding:13px">
+        <div style="font-size:11.5px;color:#8a7d70">${esc(when)}</div>
+        <div style="font-size:14px;margin-top:6px;line-height:1.85">${esc(x.body)}</div>
+      </div>`;
+    }).join('') : `<div class="empty"><div>مفيش إشعارات لسه</div><p class="hint">أول ما المحل يبعت حاجة هتلاقيها هنا.</p></div>`}`;
+  notifSeen = Date.now();
+  write('kh_notif_seen', notifSeen);
+  renderNotifDot();
+}
+
 function renderOrders() {
   const page = $('#page-orders');
   if (!orders.length) {
@@ -622,18 +643,13 @@ function custNotifUnread() {
 }
 
 function renderNotifDot() {
-  const btn = document.querySelector('.navbtn[data-go="account"]');
-  if (!btn) return;
-  let dot = btn.querySelector('.ndot');
+  const dot = document.getElementById('notifDot');
+  const btn = document.querySelector('.navbtn[data-go="notifs"]');
   const n = custNotifUnread();
-  if (!n) { if (dot) dot.remove(); return; }
-  if (!dot) {
-    dot = document.createElement('span');
-    dot.className = 'ndot';
-    dot.style.cssText = 'position:absolute;top:4px;left:50%;margin-left:6px;background:#b3261e;color:#fff;border-radius:99px;font-size:9.5px;min-width:15px;height:15px;line-height:15px;text-align:center;padding:0 3px;font-weight:700';
-    btn.style.position = 'relative';
-    btn.appendChild(dot);
-  }
+  if (btn) btn.classList.toggle('has-new', n > 0);
+  if (!dot) return;
+  if (!n) { dot.hidden = true; dot.textContent = ''; return; }
+  dot.hidden = false;
   dot.textContent = n > 9 ? '٩+' : String(n).toLocaleString('ar-EG');
 }
 
@@ -663,12 +679,12 @@ function renderAccount() {
   const page = $('#page-account');
   const saved = !!(profile.name && profile.name.trim());
   if (saved && !editingProfile) {
-    page.innerHTML = notifCardHtml() + profileCardHtml();
+    page.innerHTML = profileCardHtml();
     $('#editAvatar').addEventListener('click', () => { editingProfile = true; renderAccount(); });
     $('#editProfile').addEventListener('click', () => { editingProfile = true; renderAccount(); });
     return;
   }
-  page.innerHTML = notifCardHtml() + profileFormHtml();
+  page.innerHTML = profileFormHtml();
 
   $('#photoInput').addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
@@ -806,6 +822,7 @@ function go(name) {
     loadCustNotifs();
   }
   if (name === 'support') renderSupport();
+  if (name === 'notifs') { renderNotifs(); loadCustNotifs(); }
   if (name === 'admin') renderAdmin();
   renderCartBar();
   window.scrollTo(0, 0);
@@ -851,11 +868,11 @@ function boot() {
   document.title = BRAND.name;
   renderCartBar();
   const h = (location.hash || '#/home').replace('#/', '');
-  go(['home', 'category', 'checkout', 'orders', 'account', 'support', 'admin'].includes(h) ? h : 'home');
+  go(['home', 'category', 'checkout', 'orders', 'account', 'support', 'notifs', 'admin'].includes(h) ? h : 'home');
 }
 window.addEventListener('hashchange', () => {
   const h = (location.hash || '#/home').replace('#/', '');
-  go(['home','category','checkout','orders','account','support','admin'].includes(h) ? h : 'home');
+  go(['home','category','checkout','orders','account','support','notifs','admin'].includes(h) ? h : 'home');
 });
 
 /* boot() بتتنادى في آخر الحزمة (src/boot.js) بعد ما كل الملفات تتحمّل */
