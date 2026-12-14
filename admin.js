@@ -165,7 +165,7 @@ function admProducts() {
         <div class="ad-actions">
           <label class="mini ghost" for="img-${esc(p.id)}">غيّر الصورة</label>
           <input id="img-${esc(p.id)}" type="file" accept="image/*" data-adm-img="${esc(p.id)}" style="display:none" />
-          <button class="mini ${p.available === false ? 'bad' : 'ok'}" data-adm-avail="${esc(p.id)}">${p.available === false ? 'مش متاح' : 'متاح'}</button>
+          <button class="mini ${prodAvailable(p.id) ? 'ok' : 'bad'}" data-adm-avail="${esc(p.id)}">${prodAvailable(p.id) ? 'متاح' : 'مش متاح'}</button>
         </div>
       </div>`).join('')}
     <button class="btn" id="admSaveProducts" style="width:100%;margin-top:8px">حفظ التعديلات</button>`;
@@ -396,17 +396,15 @@ function renderAdminApp() {
     reader.readAsDataURL(file);
   }));
   $$('#page-admin [data-adm-avail]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.admAvail;
     const fresh = admProductsFresh();
-    const p = fresh.find((x) => x.id === b.dataset.admAvail);
+    const p = fresh.find((x) => x.id === id);
     if (!p) return;
-    p.available = p.available === false;
-    if (!write(K.products, fresh)) { toast('مساحة الجهاز امتلت'); return; }
-    /* نحدّث النسخة اللي في الميموري كمان */
-    const mem = (typeof products !== 'undefined' ? products : []).find((x) => x.id === p.id);
-    if (mem) mem.available = p.available;
-    if (p.available === false && cart && cart[p.id]) { delete cart[p.id]; write(K.cart, cart); }
+    const next = !(prodAvailable(id));
+    if (typeof setProductAvailable === 'function' && !setProductAvailable(id, next)) { toast('تعذّر الحفظ على الجهاز'); return; }
+    if (!next && typeof cart !== 'undefined' && cart && cart[id]) { delete cart[id]; write(K.cart, cart); renderCartBar(); }
     renderAdminApp();
-    toast(p.available === false ? 'الصنف بقى مش متاح' : 'الصنف رجع متاح');
+    toast(next ? 'الصنف رجع متاح' : 'الصنف بقى مش متاح');
   }));
   const addDrv = $('#admAddDriver');
   if (addDrv) addDrv.addEventListener('click', () => { admScreen = 'driverNew'; renderAdminApp(); });
