@@ -136,11 +136,23 @@ function admOrders() {
       </div>`).join('') : admEmpty('مفيش طلبات لسه', 'أول ما عميل يعمل أوردر هيظهر هنا على طول.')}`;
 }
 
+function admProductsFresh() {
+  const list = admRead('kh_products', null);
+  if (Array.isArray(list) && list.length) {
+    /* ندمج الصور اللي في الميموري لو التخزين أقدم */
+    return list.map((p) => {
+      const mem = (typeof products !== 'undefined' ? products : []).find((x) => x.id === p.id);
+      return mem && mem.img && !p.img ? Object.assign({}, p, { img: mem.img }) : p;
+    });
+  }
+  return (typeof products !== 'undefined' ? products : []);
+}
+
 function admProducts() {
   return `
     ${admHead('المنتجات والأسعار')}
     <p class="hint" style="margin-bottom:12px">تعديل الاسم والسعر، وتغيير صورة الصنف من صور موبايلك.</p>
-    ${products.map((p) => `
+    ${admProductsFresh().map((p) => `
       <div class="ad-card">
         <div class="ad-row1">
           <img src="${p.img}" alt="" class="ad-thumb" />
@@ -384,10 +396,14 @@ function renderAdminApp() {
     reader.readAsDataURL(file);
   }));
   $$('#page-admin [data-adm-avail]').forEach((b) => b.addEventListener('click', () => {
-    const p = products.find((x) => x.id === b.dataset.admAvail);
+    const fresh = admProductsFresh();
+    const p = fresh.find((x) => x.id === b.dataset.admAvail);
     if (!p) return;
     p.available = p.available === false;
-    if (!write(K.products, products)) { p.available = p.available === false; toast('مساحة الجهاز امتلت'); return; }
+    if (!write(K.products, fresh)) { toast('مساحة الجهاز امتلت'); return; }
+    /* نحدّث النسخة اللي في الميموري كمان */
+    const mem = (typeof products !== 'undefined' ? products : []).find((x) => x.id === p.id);
+    if (mem) mem.available = p.available;
     if (p.available === false && cart && cart[p.id]) { delete cart[p.id]; write(K.cart, cart); }
     renderAdminApp();
     toast(p.available === false ? 'الصنف بقى مش متاح' : 'الصنف رجع متاح');
