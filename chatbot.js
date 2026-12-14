@@ -4,13 +4,33 @@
    بيقرا: BRAND (بيانات المحل)، products (المنيو)، orders (طلباتي)
    ============================================================ */
 
-const BOT_KEY = 'kh_chat2';
+const BOT_KEY = 'kh_chat3';
 const BOT_CTX_KEY = 'kh_chat_ctx';
 
-function botHistory() {
-  try { const v = localStorage.getItem(BOT_KEY); return v ? JSON.parse(v) : []; } catch (e) { return []; }
+function botKey() {
+  let phone = '';
+  try { phone = (typeof profile !== 'undefined' && profile && profile.phone) ? String(profile.phone) : ''; } catch (e) {}
+  return BOT_KEY + ':' + (phone || 'guest');
 }
-function botSave(list) { try { localStorage.setItem(BOT_KEY, JSON.stringify(list.slice(-80))); } catch (e) {} }
+function botHistory() {
+  try { const v = localStorage.getItem(botKey()); return v ? JSON.parse(v) : []; } catch (e) { return []; }
+}
+function botSave(list) { try { localStorage.setItem(botKey(), JSON.stringify(list.slice(-80))); } catch (e) {} }
+
+/* خيط المحل (رسايل العميل + ردود الإدارة) — نفس المفتاح اللي اللوحة بتقراه */
+function botThreadKey() {
+  let phone = '';
+  try { phone = (typeof profile !== 'undefined' && profile && profile.phone) ? String(profile.phone) : ''; } catch (e) {}
+  return 'kh_support:' + (phone || 'guest');
+}
+function botThread() { try { const v = localStorage.getItem(botThreadKey()); return v ? JSON.parse(v) : []; } catch (e) { return []; } }
+function botThreadPush(msg) {
+  try {
+    const list = botThread();
+    list.push(msg);
+    localStorage.setItem(botThreadKey(), JSON.stringify(list.slice(-200)));
+  } catch (e) {}
+}
 function botCtxRead() { try { const v = localStorage.getItem(BOT_CTX_KEY); return v ? JSON.parse(v) : {}; } catch (e) { return {}; } }
 function botCtxSave(c) { try { localStorage.setItem(BOT_CTX_KEY, JSON.stringify(c || {})); } catch (e) {} }
 
@@ -459,10 +479,16 @@ function chatBubble(m) {
   return `<div class="msg ${m.role}">${esc(m.text).replace(/\n/g, '<br>')}${action}${chips}</div>`;
 }
 
+function chatMerged() {
+  const hist = botHistory().map((m) => Object.assign({ ts: 0 }, m));
+  const admin = botThread().filter((m) => m.role === 'admin');
+  return hist.concat(admin).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+}
+
 function paintChat() {
   const log = $('#chatLog');
   if (!log) return;
-  const list = botHistory();
+  const list = chatMerged();
   log.innerHTML = (list.length ? list.map(chatBubble).join('') : `<div class="msg bot">أهلًا 👋 أنا مساعد ${esc(BRAND.name)}. اسألني عن المنيو والأسعار، التوصيل، المواعيد، أو حالة أوردرك — وبرد عليك على طول.</div>`)
     + (chatBusy ? `<div class="msg bot"><span class="typing"><i></i><i></i><i></i></span></div>` : '');
   log.scrollTop = log.scrollHeight;
@@ -472,8 +498,10 @@ function sendChat(text) {
   const body = String(text || '').trim();
   if (!body || chatBusy) return;
   const list = botHistory();
-  list.push({ role: 'user', text: body });
+  list.push({ role: 'user', text: body, ts: Date.now() });
   botSave(list);
+  /* الرسالة بتوصل للمحل كمان (على نفس الجهاز دلوقتي، وعلى الداتابيز لما المفاتيح تيجي) */
+  botThreadPush({ role: 'customer', text: body, ts: Date.now(), seen: false });
   const input = $('#chatInput');
   if (input) input.value = '';
   chatBusy = true;
@@ -482,7 +510,7 @@ function sendChat(text) {
     let reply;
     try { reply = botAnswer(body); } catch (e) { reply = { text: 'حصلت مشكلة عندي في الرد. اسألني تاني بصيغة تانية وأنا أجاوبك.' }; }
     const l2 = botHistory();
-    l2.push({ role: 'bot', text: reply.text, action: reply.action, chips: reply.chips });
+    l2.push({ role: 'bot', text: reply.text, action: reply.action, chips: reply.chips, ts: Date.now() });
     botSave(l2);
     chatBusy = false;
     paintChat();
