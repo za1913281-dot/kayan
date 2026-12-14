@@ -46,7 +46,24 @@ function supaMergeProducts(rows) {
   let changed = 0;
   rows.forEach((r) => {
     const local = products.find((p) => String(p.name).trim() === String(r.name).trim());
-    if (!local) return;
+    if (!local) {
+      /* صنف جديد اتضاف من اللوحة → يتضاف في تطبيق العميل */
+      const cat = r.category || 'koshary';
+      const catObj = (typeof CATEGORIES !== 'undefined') ? CATEGORIES.find((c) => c.id === cat) : null;
+      products.push({
+        id: 'r' + (r.id || Math.random().toString(36).slice(2)),
+        remoteId: r.id || null,
+        cat: cat,
+        name: r.name,
+        desc: r.detail || '',
+        price: Number(r.price) || 0,
+        img: r.image_url || (catObj ? catObj.img : ''),
+        popular: !!r.popular,
+        available: r.available !== false
+      });
+      changed++;
+      return;
+    }
     const price = Number(r.price);
     if (!Number.isNaN(price) && local.price !== price) { local.price = price; changed++; }
     if (local.available === false && r.available === true) { local.available = true; changed++; }
