@@ -96,6 +96,7 @@ const ADM_TILES = [
   { id: 'products', t: 'المنتجات والأسعار', s: 'اسم · سعر · صورة', ic: 'M4 7h16v13H4z M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' },
   { id: 'customers', t: 'العملاء', s: 'اللي طلبوا من التطبيق', ic: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21a8 8 0 0 1 16 0' },
   { id: 'drivers', t: 'المناديب', s: 'اللي سجّلوا للتوصيل', ic: 'M3 16V7h11v9 M14 11h4l3 3v2h-7 M6.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3 M17.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3' },
+  { id: 'notifs', t: 'إشعارات', s: 'ابعت للمناديب أو العملاء', ic: 'M12 3a5 5 0 0 0-5 5v3l-2 4h14l-2-4V8a5 5 0 0 0-5-5z M10 18a2 2 0 0 0 4 0' },
   { id: 'chat', t: 'الشات', s: 'رد على كل عميل', ic: 'M21 12a8 8 0 0 1-8 8H8l-4 3v-6.5A8 8 0 0 1 12 4h1a8 8 0 0 1 8 8z' }
 ];
 
@@ -136,6 +137,29 @@ function admHome() {
         </button>`).join('')}
     </div>
     <button class="btn ghost sm" id="admExit" style="width:100%;margin-top:16px">خروج من لوحة الإدارة</button>`;
+}
+
+
+/* ===== الإشعارات ===== */
+function admNotifLine(n) {
+  const aud = n.audience === 'drivers' ? 'للمناديب' : 'للعملاء';
+  const when = admTime(Date.parse(n.created_at) || 0);
+  return `<div class="ad-sub" style="margin-top:10px"><b>${esc(aud)}</b> · ${esc(when)}<div style="margin-top:4px;font-size:13px;color:#2c2723">${esc(n.body)}</div></div>`;
+}
+
+function admNotifsScreen() {
+  const list = admNotifs || [];
+  return `
+    ${admHead('إشعارات', 'home')}
+    <div class="ad-card">
+      <div class="ad-sub" style="margin-bottom:8px">اكتب الإشعار واختار مين يستقبله. إشعار المناديب مش بيوصل للعملاء والعكس.</div>
+      <textarea class="input" id="admNotifBody" rows="3" placeholder="نص الإشعار…" style="width:100%;resize:vertical;font-family:inherit"></textarea>
+      <div class="ad-actions" style="margin-top:10px">
+        <button class="mini ok" data-adm-send="drivers">ابعت للمناديب</button>
+        <button class="mini blue" data-adm-send="customers">ابعت للعملاء</button>
+      </div>
+    </div>
+    ${list.length ? `<div class="h" style="font-size:14px;font-weight:800;margin:16px 4px 6px">اللي اتبعت</div><div class="ad-card">${list.map(admNotifLine).join('')}</div>` : admEmpty('مفيش إشعارات لسه', 'أول إشعار تبعته هيظهر هنا.')}`;
 }
 
 function admOrdersSource() {
@@ -402,6 +426,8 @@ function admThreadView(phone) {
 /* ---------- الرسم ---------- */
 let admRemoteOrders = null;
 let admRemoteDrivers = null;
+let admNotifs = null;
+let admNotifAud = 'drivers';
 let admLoading = false;
 
 /* حالات زيادة خاصة بالإسناد (لو STATUS القديم مالوش ليبل) */
@@ -424,12 +450,14 @@ function admDriversForAssign() {
 
 async function admLoadRemote() {
   if (typeof supaSession !== 'function' || !supaSession()) return;
-  const [rows, drv] = await Promise.all([
+  const [rows, drv, nf] = await Promise.all([
     typeof supaAdminOrders === 'function' ? supaAdminOrders() : null,
-    typeof supaAdminDrivers === 'function' ? supaAdminDrivers() : null
+    typeof supaAdminDrivers === 'function' ? supaAdminDrivers() : null,
+    typeof supaNotifsAdmin === 'function' ? supaNotifsAdmin() : null
   ]);
   if (Array.isArray(rows)) admRemoteOrders = rows;
   if (Array.isArray(drv)) admRemoteDrivers = drv;
+  if (Array.isArray(nf)) admNotifs = nf;
   if (route === 'admin') renderAdminApp();
 }
 
@@ -488,6 +516,7 @@ function renderAdminApp() {
   else if (admScreen === 'drivers') html = admDriversScreen();
   else if (admScreen === 'driverNew') html = admDriverForm();
   else if (admScreen === 'driver') html = admDriverPage(admThread);
+  else if (admScreen === 'notifs') html = admNotifsScreen();
   else if (admScreen === 'chat') html = admChatList();
   else if (admScreen === 'thread') html = admThreadView(admThread);
   else html = admHome();
@@ -620,6 +649,20 @@ function renderAdminApp() {
     write(K.orders, orders);
     renderAdminApp();
     toast(sel.value ? 'الأوردر اتسند للمندوب' : 'اتشال الإسناد');
+  }));
+  $$('#page-admin [data-adm-send]').forEach((b) => b.addEventListener('click', async () => {
+    const box = $('#admNotifBody');
+    const body = box ? box.value.trim() : '';
+    if (body.length < 3) { toast('اكتب نص الإشعار'); return; }
+    const aud = b.dataset.admSend;
+    b.disabled = true;
+    const ok = await supaSendNotif(aud, body);
+    b.disabled = false;
+    if (!ok) { toast('مش قادر أبعت الإشعار'); return; }
+    if (box) box.value = '';
+    admNotifs = await supaNotifsAdmin();
+    renderAdminApp();
+    toast(aud === 'drivers' ? 'الإشعار اتبعت للمناديب' : 'الإشعار اتبعت للعملاء');
   }));
   const addDrv = $('#admAddDriver');
   if (addDrv) addDrv.addEventListener('click', () => { admScreen = 'driverNew'; renderAdminApp(); });
