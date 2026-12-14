@@ -418,7 +418,11 @@ async function syncOrderStatuses() {
     if (r.status === 'delivered' && !o.driverRating && typeof supaCall === 'function') {
       try {
         const rv = await supaCall('/rest/v1/rpc/driver_rating_for', { method: 'POST', body: { p_code: o.code, p_phone: String(o.phone).replace(/[^0-9]/g, '') } });
-        if (rv && rv.stars) { o.driverRating = { stars: rv.stars, comment: rv.comment || '', ts: Date.now() }; changed = true; }
+        if (rv && rv.has_driver) {
+          if (!o.driverId) { o.driverId = 'srv'; changed = true; }
+          if (rv.driver_name && !o.driverName) { o.driverName = rv.driver_name; changed = true; }
+          if (rv.stars && !o.driverRating) { o.driverRating = { stars: rv.stars, comment: rv.comment || '', ts: Date.now() }; changed = true; }
+        }
       } catch (e) {}
     }
   }
