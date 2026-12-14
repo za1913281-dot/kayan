@@ -56,6 +56,7 @@
   .muted{color:var(--muted)}
   .center{text-align:center}
   .hide{display:none!important}
+  .copy{border:1px solid var(--line);background:#f8f2e6;color:#5b5046;border-radius:8px;padding:2px 8px;font-size:11px;font-family:inherit;margin-inline-start:6px}
 </style>
 </head>
 <body>
@@ -163,8 +164,9 @@ function orderCard(o, isActive) {
   return `
   <div class="card">
     <div class="row1"><b class="code">${esc(o.code)}</b><span class="chip ${st.c}">${st.l}</span><span class="sp"></span><b>${money(o.total)}</b></div>
-    <div class="sub"><b>${esc(o.customer_name)}</b> · <a href="tel:${esc(o.phone)}" dir="ltr" style="color:var(--blue)">${esc(o.phone)}</a></div>
-    <div class="sub">${esc(o.address)}</div>
+    <div class="sub"><b>${esc(o.customer_name)}</b> <button class="copy" data-copy="${esc(o.customer_name)}">نسخ الاسم</button></div>
+    <div class="sub"><a href="tel:${esc(o.phone)}" dir="ltr" style="color:var(--blue);font-weight:700">${esc(o.phone)}</a> <button class="copy" data-copy="${esc(o.phone)}">نسخ الرقم</button></div>
+    <div class="sub">${esc(o.address)} <button class="copy" data-copy="${esc(o.address)}">نسخ العنوان</button></div>
     <div class="sub">${items}</div>
     ${o.note ? `<div class="sub">ملاحظة: ${esc(o.note)}</div>` : ''}
     ${isActive ? `<div class="acts"><button class="btn ok" data-deliver="${esc(o.id)}">تم التوصيل</button></div>` : `<div class="sub muted">مش هيتفتح غير بعد ما تخلّص اللي معاك.</div>`}
@@ -180,6 +182,20 @@ function renderOrders() {
     ${queue.length ? `<div class="h">في الطابور (${ar(queue.length)})</div>` + queue.map((o) => orderCard(o, false)).join('') : ''}`;
   $('#viewOrders').innerHTML = html;
   document.querySelectorAll('[data-deliver]').forEach((b) => b.addEventListener('click', () => deliver(b)));
+  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.copy)));
+}
+
+async function copyText(txt) {
+  const t = String(txt || '');
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(t); }
+    else {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    toast('اتنسخ: ' + t.slice(0, 24));
+  } catch (e) { toast('مش قادر أنسخ، اختار الرقم بإيدك'); }
 }
 
 async function deliver(btn) {
