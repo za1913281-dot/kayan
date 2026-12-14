@@ -194,6 +194,178 @@ function admOrders() {
       </div>`).join('') : admEmpty('مفيش طلبات لسه', 'أول ما عميل يعمل أوردر هيظهر هنا على طول.')}`;
 }
 
+/* ===== حفظ قسم / إضافة صنف على السيرفر ===== */
+async function admSaveSection(cat) {
+  const all = admProdRows().filter((p) => p.cat === cat);
+  let ok = 0, fail = 0;
+  for (const p of all) {
+    const nameEl = document.querySelector('[data-adm-name="' + p.id + '"]');
+    const priceEl = document.querySelector('[data-adm-price="' + p.id + '"]');
+    const name = nameEl ? nameEl.value.trim() : p.name;
+    const price = priceEl ? Number(String(priceEl.value).replace(/[^0-9.]/g, '')) : p.price;
+    if (!name || !isFinite(price)) continue;
+    if (name === p.name && price === p.price) continue;
+    if (p.remote && typeof supaAuthCall === 'function') {
+      const r = await supaAuthCall('/rest/v1/products?id=eq.' + encodeURIComponent(p.id), {
+        method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { name: name, price: price }
+      });
+      if (r !== null) ok++; else fail++;
+    } else {
+      const local = products.find((x) => x.id === p.id);
+      if (local) { local.name = name; local.price = price; ok++; }
+    }
+  }
+  write(K.products, products);
+  if (typeof supaSyncProducts === 'function') supaSyncProducts();
+  await admLoadProductsRemote();
+  renderAdminApp();
+  if (fail) toast('بعض التعديلات مش راضية تتحفظ (' + ar(fail) + ')');
+  else toast(ok ? 'القسم اتحفظ — ' + ar(ok) + ' تعديل' : 'مفيش تعديلات جديدة');
+}
+
+async function admCreateProduct() {
+  const name = ($('#npName') || {}).value ? $('#npName').value.trim() : '';
+  const priceRaw = ($('#npPrice') || {}).value ? $('#npPrice').value : '';
+  const price = Number(String(priceRaw).replace(/[^0-9.]/g, ''));
+  const cat = ($('#npCat') || {}).value || admNewFor;
+  if (name.length < 2) { toast('اكتب اسم الصنف'); return; }
+  if (!isFinite(price) || price <= 0) { toast('اكتب سعر صح'); return; }
+  if (!cat) { toast('اختار القسم'); return; }
+  const imgInput = $('#npImg');
+  let imageUrl = null;
+  if (imgInput && imgInput.files && imgInput.files[0]) {
+    imageUrl = await admImageDataUrl(imgInput.files[0]);
+  }
+  if (typeof supaAuthCall !== 'function') { toast('محتاج تدخل الأول'); return; }
+  const rows = await supaAuthCall('/rest/v1/products', {
+    method: 'POST', headers: { Prefer: 'return=representation' },
+    body: { category: cat, name: name, price: price, image_url: imageUrl, available: true, sort_order: 500 }
+  });
+  if (!Array.isArray(rows) || !rows.length) { toast('مش قادر أضيف الصنف'); return; }
+  admNewFor = null;
+  await admLoadProductsRemote();
+  if (typeof supaSyncProducts === 'function') supaSyncProducts();
+  renderAdminApp();
+  toast('الصنف اتضاف ووصل للسيرفر');
+}
+
+function admImageDataUrl(file) {
+  return new Promise((resolve) => {
+    const rd = new FileReader();
+    rd.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 420;
+        const r = Math.min(max / img.width, max / img.height, 1);
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => resolve(null);
+      img.src = rd.result;
+    };
+    rd.onerror = () => resolve(null);
+    rd.readAsDataURL(file);
+  });
+}
+
+function admProductsFresh() {
+  const list = admRead('kh_products', null);
+  if (Array.isArray(list) && list.length) {
+    /* ندمج الصور اللي في الميموري لو التخزين أقدم */
+    return list.map((p) => {
+      const mem = (typeof products !== 'undefined' ? products : []).find((x) => x.id === p.id);
+      return mem && mem.img && !p.img ? Object.assign({}, p, { img: mem.img }) : p;
+    });
+  }
+  return (typeof products !== 'undefined' ? products : []);
+}
+
+let admProductsRemote = null;
+let admNewFor = null;
+
+async function admLoadProductsRemote() {
+  if (typeof supaCall !== 'function') return null;
+  const rows = await supaCall('/rest/v1/products?select=id,category,name,detail,price,image_url,available,sort_order&order=sort_order');
+  if (Array.isArray(rows)) admProductsRemote = rows;
+  return admProductsRemote;
+}
+
+function admProdRows() {
+  if (admProductsRemote && admProductsRemote.length) {
+    return admProductsRemote.map((r) => ({
+      id: r.id, cat: r.category, name: r.name, price: Number(r.price),
+      img: r.image_url || '', available: r.available !== false, remote: true
+    }));
+  }
+  return admProductsFresh().map((p) => ({ id: p.id, cat: p.cat, name: p.name, price: Number(p.price), img: p.img, available: prodAvailable(p.id), remote: false }));
+}
+
+function admProdRow(p) {
+  return `
+    <div class="ad-card" style="padding:10px">
+      <div class="ad-row1">
+        ${p.img ? `<img src="${esc(p.img)}" alt="" class="ad-thumb" />` : `<div class="ad-thumb" style="background:#f0e4cc"></div>`}
+        <div style="flex:1;min-width:0">
+          <input class="input ad-in" value="${esc(p.name)}" data-adm-name="${esc(p.id)}" />
+        </div>
+        <input class="input ad-in ad-price" value="${esc(p.price)}" inputmode="numeric" data-adm-price="${esc(p.id)}" style="max-width:88px" />
+      </div>
+      <div class="ad-actions" style="margin-top:8px">
+        <label class="mini ghost" for="img-${esc(p.id)}">غيّر الصورة</label>
+        <input id="img-${esc(p.id)}" type="file" accept="image/*" data-adm-img="${esc(p.id)}" style="display:none" />
+        <button class="mini ${p.available ? 'ok' : 'bad'}" data-adm-avail="${esc(p.id)}">${p.available ? 'متاح' : 'مش متاح'}</button>
+      </div>
+    </div>`;
+}
+
+function admProducts() {
+  const all = admProdRows();
+  const cats = (typeof CATEGORIES !== 'undefined' ? CATEGORIES : []).map((c) => c.id);
+  const extra = [...new Set(all.map((p) => p.cat))].filter((c) => cats.indexOf(c) < 0);
+  const order = cats.concat(extra);
+  const nameOf = (id) => (typeof CATEGORIES !== 'undefined' ? ((CATEGORIES.find((c) => c.id === id) || {}).name || id) : id);
+  return `
+    ${admHead('المنتجات والأسعار')}
+    <p class="hint" style="margin-bottom:12px">كل قسم لوحده. تعدّل الاسم والسعر والإتاحة، وتضيف صنف جديد جوّه القسم — والتغيير بيوصل لتطبيق العميل من السيرفر.</p>
+    ${order.map((cat) => {
+      const list = all.filter((p) => p.cat === cat);
+      return `
+      <div class="ad-card" style="background:#f8f2e6">
+        <div class="ad-row1" style="margin-bottom:8px">
+          <b style="font-size:14.5px">${esc(nameOf(cat))}</b>
+          <span class="chip">${ar(list.length)} صنف</span>
+          <span class="sp" style="flex:1"></span>
+          <button class="mini ok" data-adm-newprod="${esc(cat)}">+ إضافة منتج</button>
+        </div>
+        ${admNewFor === cat ? admNewProductForm(cat) : ''}
+        ${list.map(admProdRow).join('') || '<div class="ad-sub">مفيش أصناف في القسم ده.</div>'}
+        <button class="mini ghost" data-adm-save-cat="${esc(cat)}" style="width:100%;margin-top:6px">حفظ القسم</button>
+      </div>`;
+    }).join('')}
+    <button class="mini ghost" id="admAddSection" style="width:100%;margin-top:6px">+ إضافة منتج واختيار القسم بنفسي</button>
+    ${admNewFor === '__pick' ? admNewProductForm('') : ''}`;
+}
+
+function admNewProductForm(cat) {
+  return `
+  <div class="ad-card" style="border:1px dashed #d9c9a8">
+    <div class="ad-sub" style="margin-bottom:6px">صنف جديد</div>
+    <div class="field"><input class="input" id="npName" placeholder="اسم الصنف" /></div>
+    <div class="field"><input class="input" id="npPrice" placeholder="السعر" inputmode="numeric" /></div>
+    <div class="field"><select class="input" id="npCat">
+      <option value="">اختار القسم…</option>
+      ${(typeof CATEGORIES !== 'undefined' ? CATEGORIES : []).map((c) => `<option value="${esc(c.id)}" ${c.id === cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+    </select></div>
+    <div class="field"><label class="mini ghost" for="npImg">صورة (اختياري)</label><input id="npImg" type="file" accept="image/*" style="display:none" /></div>
+    <div class="ad-actions">
+      <button class="mini ok" id="npSave">أضف الصنف</button>
+      <button class="mini ghost" id="npCancel">إلغاء</button>
+    </div>
+  </div>`;
+}
+
 function admProductsFresh() {
   const list = admRead('kh_products', null);
   if (Array.isArray(list) && list.length) {
@@ -458,6 +630,7 @@ async function admLoadRemote() {
   if (Array.isArray(rows)) admRemoteOrders = rows;
   if (Array.isArray(drv)) admRemoteDrivers = drv;
   if (Array.isArray(nf)) admNotifs = nf;
+  if (typeof admLoadProductsRemote === 'function') await admLoadProductsRemote();
   if (route === 'admin') renderAdminApp();
 }
 
@@ -554,6 +727,17 @@ function renderAdminApp() {
     renderAdminApp();
     toast('اتحدّث');
   }));
+  $$('#page-admin [data-adm-newprod]').forEach((b) => b.addEventListener('click', () => {
+    admNewFor = admNewFor === b.dataset.admNewprod ? null : b.dataset.admNewprod;
+    renderAdminApp();
+  }));
+  const addSec = $('#admAddSection');
+  if (addSec) addSec.addEventListener('click', () => { admNewFor = admNewFor === '__pick' ? null : '__pick'; renderAdminApp(); });
+  const npCancel = $('#npCancel');
+  if (npCancel) npCancel.addEventListener('click', () => { admNewFor = null; renderAdminApp(); });
+  const npSave = $('#npSave');
+  if (npSave) npSave.addEventListener('click', () => admCreateProduct());
+  $$('#page-admin [data-adm-save-cat]').forEach((b) => b.addEventListener('click', () => admSaveSection(b.dataset.admSaveCat)));
   const sp = $('#admSaveProducts');
   if (sp) sp.addEventListener('click', () => {
     $$('#page-admin [data-adm-name]').forEach((i) => {
@@ -601,12 +785,24 @@ function renderAdminApp() {
     };
     reader.readAsDataURL(file);
   }));
-  $$('#page-admin [data-adm-avail]').forEach((b) => b.addEventListener('click', () => {
+  $$('#page-admin [data-adm-avail]').forEach((b) => b.addEventListener('click', async () => {
     const id = b.dataset.admAvail;
-    const fresh = admProductsFresh();
-    const p = fresh.find((x) => x.id === id);
-    if (!p) return;
-    const next = !(prodAvailable(id));
+    const row = admProdRows().find((x) => x.id === id);
+    if (!row) return;
+    const next = !row.available;
+    if (row.remote && typeof supaAuthCall === 'function') {
+      const r = await supaAuthCall('/rest/v1/products?id=eq.' + encodeURIComponent(id), {
+        method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { available: next }
+      });
+      if (r === null) { toast('مش قادر أغيّر الإتاحة على السيرفر'); return; }
+      row.available = next;
+      if (typeof setProductAvailable === 'function') setProductAvailable(id, next);
+      if (!next && typeof cart !== 'undefined' && cart && cart[id]) { delete cart[id]; write(K.cart, cart); renderCartBar(); }
+      await admLoadProductsRemote();
+      renderAdminApp();
+      toast(next ? 'الصنف رجع متاح' : 'الصنف بقى مش متاح — اتحدّث على السيرفر');
+      return;
+    }
     if (typeof setProductAvailable === 'function' && !setProductAvailable(id, next)) { toast('تعذّر الحفظ على الجهاز'); return; }
     if (!next && typeof cart !== 'undefined' && cart && cart[id]) { delete cart[id]; write(K.cart, cart); renderCartBar(); }
     renderAdminApp();
