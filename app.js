@@ -403,6 +403,23 @@ async function placeOrder({ name, phone, addr }) {
 }
 
 /* ===== طلباتي ===== */
+/* مزامنة حالة الأوردرات من السيرفر (عشان «تم التوصيل» تبان عند العميل) */
+async function syncOrderStatuses() {
+  if (typeof supaTrackOrder !== 'function' || !orders.length) return false;
+  let changed = false;
+  for (const o of orders) {
+    if (!o.code || !o.phone) continue;
+    let r = null;
+    try { r = await supaTrackOrder(o.code, o.phone); } catch (e) { r = null; }
+    if (!r) continue;
+    if (r.status && o.status !== r.status) { o.status = r.status; changed = true; }
+    if (r.driverId && o.driverId !== r.driverId) { o.driverId = r.driverId; changed = true; }
+    if (r.driverName && o.driverName !== r.driverName) { o.driverName = r.driverName; changed = true; }
+  }
+  if (changed) { write(K.orders, orders); }
+  return changed;
+}
+
 function renderOrders() {
   const page = $('#page-orders');
   if (!orders.length) {
@@ -747,7 +764,10 @@ function go(name) {
   if (name === 'home') renderHome();
   if (name === 'category') renderCategory();
   if (name === 'checkout') renderCheckout();
-  if (name === 'orders') renderOrders();
+  if (name === 'orders') {
+    renderOrders();
+    syncOrderStatuses().then((ch) => { if (ch) renderOrders(); }).catch(() => {});
+  }
   if (name === 'account') {
     renderAccount();
     notifSeen = Date.now();
