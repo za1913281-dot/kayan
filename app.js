@@ -559,8 +559,12 @@ let custNotifs = [];
 let notifSeen = read('kh_notif_seen', 0);
 
 async function loadCustNotifs() {
-  if (typeof supaNotifs !== 'function') return [];
-  try { custNotifs = await supaNotifs('customers'); } catch (e) { custNotifs = []; }
+  if (typeof supaCall !== 'function') return [];
+  const phone = (profile && profile.phone) ? String(profile.phone).replace(/[^0-9]/g, '') : '';
+  try {
+    const rows = await supaCall('/rest/v1/rpc/customer_notifs', { method: 'POST', body: { p_phone: phone } });
+    custNotifs = Array.isArray(rows) ? rows : [];
+  } catch (e) { custNotifs = []; }
   renderNotifDot();
   if (route === 'account') renderAccount();
   return custNotifs;
