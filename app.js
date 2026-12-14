@@ -771,7 +771,7 @@ function faqReply(text) {
   return { text: 'مش متأكد إني فهمت السؤال ده. تقدر تسألني عن: المنيو والأسعار، وقت التوصيل، الدفع، أو حالة أوردرك. ولو تحب حد من المحل يرد عليك بنفسه:', action: callBtn };
 }
 
-let chatBusy = false;
+var chatBusy = false;
 
 function chatBubble(m) {
   const action = m.action ? `<a href="${esc(m.action.href)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:7px;background:var(--brand);color:#fff;font-size:11.5px;font-weight:800;padding:6px 11px;border-radius:9px">${esc(m.action.label)}</a>` : '';
