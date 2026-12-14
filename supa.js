@@ -126,6 +126,29 @@ function supaSession() {
   try { const v = localStorage.getItem(SUPA_SESSION_KEY); return v ? JSON.parse(v) : null; } catch (e) { return null; }
 }
 function supaSignOut() { try { localStorage.removeItem(SUPA_SESSION_KEY); } catch (e) {} }
+function supaSaveSession(sess) { try { localStorage.setItem(SUPA_SESSION_KEY, JSON.stringify(sess)); } catch (e) {} }
+
+/* الجلسة بتخلص بعد ساعة — بنجدّدها بالـrefresh_token قبل أي طلب، وكمان لو السيرفر رد 401 */
+async function supaRefresh() {
+  const s = supaSession();
+  if (!s || !s.refresh_token) return false;
+  try {
+    const res = await fetch(SUPA.url + '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      headers: { apikey: SUPA.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: s.refresh_token })
+    });
+    const d = await res.json().catch(() => null);
+    if (!res.ok || !d || !d.access_token) return false;
+    const next = Object.assign({}, s, {
+      access_token: d.access_token,
+      refresh_token: d.refresh_token || s.refresh_token,
+      expires_at: Date.now() + ((d.expires_in || 3600) * 1000)
+    });
+    supaSaveSession(next);
+    return true;
+  } catch (e) { return false; }
+}
 
 async function supaSignIn(email, pass) {
   if (!supaReady()) return { error: 'الاتصال بالسيرفر مش متاح دلوقتي' };
@@ -146,14 +169,18 @@ async function supaSignIn(email, pass) {
       expires_at: Date.now() + ((data.expires_in || 3600) * 1000),
       email: (data.user && data.user.email) || email
     };
-    try { localStorage.setItem(SUPA_SESSION_KEY, JSON.stringify(sess)); } catch (e) {}
+    sess.expires_at = Date.now() + ((data.expires_in || 3600) * 1000);
+    supaSaveSession(sess);
     return { session: sess };
   } catch (e) { return { error: 'مش قادر أوصل للسيرفر' }; }
 }
 
-async function supaAuthCall(path, opts) {
-  const s = supaSession();
+async function supaAuthCall(path, opts, retried) {
+  let s = supaSession();
   if (!s || !s.access_token) return null;
+  if (s.expires_at && Date.now() > (s.expires_at - 90000)) {
+    if (await supaRefresh()) s = supaSession();
+  }
   const o = Object.assign({}, opts || {});
   o.headers = Object.assign({
     apikey: SUPA.key,
@@ -166,6 +193,9 @@ async function supaAuthCall(path, opts) {
     const txt = await res.text();
     let data = null;
     try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+    if (res.status === 401 && !retried) {
+      if (await supaRefresh()) return supaAuthCall(path, opts, true);
+    }
     if (!res.ok) { console.warn('[supa-auth]', path, res.status, data); return null; }
     return data === null ? {} : data;
   } catch (e) { return null; }
