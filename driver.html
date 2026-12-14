@@ -243,7 +243,7 @@ function renderNotifs() {
     const fresh = ts > seen;
     return '<div class="card"><div class="sub" style="margin-top:0">' + esc(when) + (fresh ? ' · جديد' : '') + '</div><div style="font-size:14px;margin-top:6px;line-height:1.8">' + esc(n.body) + '</div></div>';
   }).join('') : '<div class="card center muted">مفيش إشعارات لسه.</div>');
-  localStorage.setItem(NOTIF_SEEN_KEY, String(Date.now()));
+  if (notifs.length) localStorage.setItem(NOTIF_SEEN_KEY, String(Date.now()));
   renderNotifBadge();
 }
 
