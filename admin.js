@@ -312,13 +312,18 @@ async function admCreateDriver() {
   if (!admWrite(ADM_DRIVERS_KEY, list)) { toast('مساحة الجهاز امتلت'); return; }
   if (typeof supaAddDriver === 'function' && typeof supaSession === 'function' && supaSession()) {
     const row = await supaAddDriver(name, phone, email);
-    if (row) { rec.remoteId = row.id; admWrite(ADM_DRIVERS_KEY, list); }
+    if (row) {
+      rec.remoteId = row.id;
+      const login = await supaCreateDriverLogin(row.id, email, pass);
+      rec.loginOk = !!(login && login.ok);
+      admWrite(ADM_DRIVERS_KEY, list);
+    }
     const drv = typeof supaAdminDrivers === 'function' ? await supaAdminDrivers() : null;
     if (Array.isArray(drv)) admRemoteDrivers = drv;
   }
   admScreen = 'drivers';
   renderAdminApp();
-  toast('حساب المندوب اتعمل');
+  toast(rec.loginOk ? 'حساب المندوب اتعمل — يقدر يدخل بتطبيق المندوب' : 'حساب المندوب اتعمل على الجهاز — دخول السيرفر محتاج المحاولة تاني');
 }
 
 
