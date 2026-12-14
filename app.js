@@ -100,6 +100,11 @@ function toast(msg) {
   toast._t = setTimeout(() => $('#toast').classList.remove('on'), 1900);
 }
 
+
+const backBtn = (label) => `<button class="backbtn" data-go="home">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+  ${label || 'الأقسام'}</button>`;
+
 /* ===== تقييمات ===== */
 function ratingOf(productId) {
   const rs = reviews.filter((r) => r.productId === productId);
@@ -230,13 +235,14 @@ function renderCheckout() {
   const lines = cartLines();
   const page = $('#page-checkout');
   if (!lines.length) {
-    page.innerHTML = `<div class="empty">
+    page.innerHTML = `${backBtn()}<div class="empty">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12h11L21 7H6"/></svg>
       <div>السلة فاضية</div>
       <button class="btn ghost" style="margin-top:14px" data-go="home">شوف المنيو</button></div>`;
     return;
   }
   page.innerHTML = `
+    ${backBtn()}
     <h1>كمّل الأوردر</h1>
     <p class="hint" style="margin-bottom:16px">خطوتين وخلاص — الدفع كاش عند الاستلام.</p>
 
@@ -314,7 +320,7 @@ function placeOrder({ name, phone, addr }) {
 function renderOrders() {
   const page = $('#page-orders');
   if (!orders.length) {
-    page.innerHTML = `<h1>طلباتي</h1><p class="hint" style="margin-bottom:16px">كل أوردراتك وحالتها هنا.</p>
+    page.innerHTML = `${backBtn()}<h1>طلباتي</h1><p class="hint" style="margin-bottom:16px">كل أوردراتك وحالتها هنا.</p>
       <div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2h12l1.5 4H4.5z"/><path d="M5 6v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6"/></svg>
       <div>لسه مفيش أوردرات</div>
       <button class="btn ghost" style="margin-top:14px" data-go="home">اطلب أول أوردر</button></div>`;
@@ -322,6 +328,7 @@ function renderOrders() {
   }
   const delivered = orders.filter((o) => o.status === 'delivered').length;
   page.innerHTML = `
+    ${backBtn()}
     <h1>طلباتي</h1>
     <p class="hint" style="margin-bottom:16px">إجمالي ${ar(orders.length)} أوردر · ${ar(delivered)} اتسلّم</p>
     ${orders.map((o) => {
@@ -382,11 +389,34 @@ function openRating(orderId) {
 }
 
 /* ===== حسابي ===== */
-function renderAccount() {
-  const page = $('#page-account');
-  page.innerHTML = `
-    <h1>حسابي</h1>
-    <p class="hint" style="margin-bottom:8px">بياناتك بتتحفظ على جهازك وتفضل موجودة.</p>
+let editingProfile = false;
+
+function profileCardHtml() {
+  const letter = (profile.name || '؟').trim().charAt(0);
+  return `
+    ${backBtn()}
+    <h1 style="margin-bottom:14px">حسابي</h1>
+    <div class="acc-card">
+      <button class="avatar-btn" id="editAvatar" aria-label="تعديل">
+        ${profile.photo ? `<img src="${profile.photo}" alt="" />` : `<span>${esc(letter)}</span>`}
+      </button>
+      <div class="acc-name">${esc(profile.name)}</div>
+      <div class="acc-phone" dir="ltr">${esc(profile.phone)}</div>
+      <button class="editlink" id="editProfile">تعديل البيانات</button>
+    </div>
+    <div class="acc-stats">
+      <div class="stat"><b>${orders.length}</b><span>أوردر</span></div>
+      <div class="stat"><b>${orders.filter((o) => o.status === 'delivered').length}</b><span>اتسلّم</span></div>
+      <div class="stat"><b>${reviews.filter((r) => r.author === profile.name).length}</b><span>تقييم</span></div>
+    </div>
+    <p class="hint" style="text-align:center;margin-top:14px">دوس على صورتك أو «تعديل البيانات» لو عايز تغيّر حاجة.</p>`;
+}
+
+function profileFormHtml() {
+  return `
+    ${backBtn()}
+    <h1 style="margin-bottom:10px">${profile.name ? 'تعديل بياناتي' : 'حسابي'}</h1>
+    <p class="hint" style="margin-bottom:10px">بياناتك بتتحفظ على جهازك وتفضل موجودة.</p>
     <div class="avatar-wrap">
       ${profile.photo
         ? `<img class="avatar" id="avatarImg" src="${profile.photo}" alt="" />`
@@ -403,7 +433,19 @@ function renderAccount() {
       <input class="input" id="accPhone" value="${esc(profile.phone)}" placeholder="01xxxxxxxxx" inputmode="tel" dir="ltr" style="text-align:right" />
     </div>
     <button class="btn" id="saveProfile">حفظ البيانات</button>
-    <p class="hint" style="text-align:center;margin-top:12px">عندك ${ar(orders.length)} أوردر معانا</p>`;
+    ${profile.name ? '<button class="cancel" id="cancelEdit">إلغاء</button>' : ''}`;
+}
+
+function renderAccount() {
+  const page = $('#page-account');
+  const saved = !!(profile.name && profile.name.trim());
+  if (saved && !editingProfile) {
+    page.innerHTML = profileCardHtml();
+    $('#editAvatar').addEventListener('click', () => { editingProfile = true; renderAccount(); });
+    $('#editProfile').addEventListener('click', () => { editingProfile = true; renderAccount(); });
+    return;
+  }
+  page.innerHTML = profileFormHtml();
 
   $('#photoInput').addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
@@ -413,12 +455,12 @@ function renderAccount() {
       const img = new Image();
       img.onload = () => {
         const size = 220;
-        const c = document.createElement('canvas');
-        c.width = size; c.height = size;
-        const ctx = c.getContext('2d');
+        const cv = document.createElement('canvas');
+        cv.width = size; cv.height = size;
+        const ctx = cv.getContext('2d');
         const s = Math.min(img.width, img.height);
         ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-        profile.photo = c.toDataURL('image/jpeg', 0.8);
+        profile.photo = cv.toDataURL('image/jpeg', 0.8);
         write(K.profile, profile);
         renderAccount();
         toast('الصورة اتحفظت');
@@ -429,17 +471,25 @@ function renderAccount() {
   });
 
   $('#saveProfile').addEventListener('click', () => {
-    profile.name = $('#accName').value.trim();
-    profile.phone = $('#accPhone').value.trim();
+    const name = $('#accName').value.trim();
+    const phone = $('#accPhone').value.trim();
+    if (!name) { toast('اكتب اسمك'); $('#accName').focus(); return; }
+    profile.name = name;
+    profile.phone = phone;
     write(K.profile, profile);
-    toast('اتحفظ');
+    editingProfile = false;
+    renderAccount();
+    toast('اتحفظ — بياناتك جاهزة');
   });
+  const cancel = $('#cancelEdit');
+  if (cancel) cancel.addEventListener('click', () => { editingProfile = false; renderAccount(); });
 }
 
 /* ===== الدعم ===== */
 function renderSupport() {
   const page = $('#page-support');
   page.innerHTML = `
+    ${backBtn()}
     <h1>الدعم</h1>
     <p class="hint" style="margin-bottom:16px">أي حاجة عن أوردرك، إحنا على بعد رسالة.</p>
     <a class="supcard" href="https://wa.me/${esc(BRAND.whatsapp)}" target="_blank" rel="noopener">
