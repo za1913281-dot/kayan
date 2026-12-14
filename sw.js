@@ -1,5 +1,5 @@
 /* خدمة التطبيق — تفتح من غير نت، وتخلي التطبيق يتثبت على الشاشة الرئيسية */
-const VERSION = 'kayan-shop-v2';
+const VERSION = 'kayan-shop-v3';
 const SHELL = ['./app.html', './manifest.webmanifest', './icon.svg', './chatbot.js'];
 const SHELL_PATHS = new Set(SHELL.map((p) => new URL(p, self.location).pathname));
 
