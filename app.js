@@ -16,10 +16,16 @@ const BRAND = {
   name: 'كشري هند',
   tagline: 'كشري على أصوله · توصيل لكل ديرمواس',
   phone: '01005703783',
-  whatsapp: '201005703783',
   email: 'za1913281@gmail.com',
   address: 'شارع الجمهورية، وسط البلد',   // ← عنوان المحل (بيانات تجريبية)
   hours: 'يوميًا من ١١ صباحًا لـ ٢ بعد نص الليل',
+  hoursRange: { from: 11, to: 26 },       // ← فتح ١١ص وقفل ٢ بعد نص الليل (٢٦ = ٢ بعد منتصف الليل)
+  delivery: {                             // ← بيانات التوصيل (تجريبية — تتغير من هنا وبس)
+    fee: 10,                              //   حساب التوصيل
+    min: 40,                              //   أقل أوردر
+    time: '٤٥ لـ ٦٠ دقيقة في الأوقات العادية',
+    areas: 'كل ديرمواس والمناطق اللي حواليها'
+  },
   currency: 'ج',
   adminPin: '1234'                 // ← رمز لوحة الإدارة
 };
@@ -494,15 +500,7 @@ function renderSupport() {
   page.innerHTML = `
     ${backBtn()}
     <h1>الدعم</h1>
-    <p class="hint" style="margin-bottom:16px">أي حاجة عن أوردرك، إحنا على بعد رسالة.</p>
-    <a class="supcard" href="https://wa.me/${esc(BRAND.whatsapp)}" target="_blank" rel="noopener">
-      <span class="supicon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.4-5.9c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.1-.2 0-.4.1-.5l.5-.6c.1-.2.1-.3 0-.5l-.7-1.6c-.1-.3-.3-.3-.5-.3h-.5c-.2 0-.5.1-.7.4-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.8 2.8 4.4 3.8 1.6.6 2.2.6 3 .5.5-.1 1.4-.6 1.6-1.2.2-.6.2-1 .1-1.1z"/></svg></span>
-      <div style="flex:1">
-        <div class="sup-t">واتساب</div>
-        <div class="sup-s">أسرع طريقة — بنرد على طول</div>
-      </div>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--ink-45)"><path d="m15 5-7 7 7 7"/></svg>
-    </a>
+    <p class="hint" style="margin-bottom:16px">أي حاجة عن أوردرك، اسأل مساعد المحل تحت على طول.</p>
     <a class="supcard" href="tel:${esc(BRAND.phone)}">
       <span class="supicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 3h3l2 5-2.5 1.5a12 12 0 0 0 5 5L14 12l5 2v3a2 2 0 0 1-2.2 2A16 16 0 0 1 3 5.2 2 2 0 0 1 5 3z"/></svg></span>
       <div style="flex:1">
@@ -543,9 +541,8 @@ function renderSupport() {
       <div class="chat-log" id="chatLog"></div>
       <div class="chat-quick" id="chatQuick">
         <button data-q="المنيو والأسعار">المنيو والأسعار</button>
-        <button data-q="بتوصلوا في قد إيه؟">وقت التوصيل</button>
-        <button data-q="الدفع إزاي؟">الدفع</button>
-        <button data-q="فين طلبي؟">حالة أوردر</button>
+        <button data-q="التوصيل بكام؟">التوصيل بكام؟</button>
+        <button data-q="فين طلبي؟">فين طلبي؟</button>
       </div>
       <form class="chat-input" id="chatForm" onsubmit="return false">
         <input id="chatInput" placeholder="اكتب سؤالك…" autocomplete="off" />
@@ -562,9 +559,9 @@ function renderSupport() {
       <div style="font-size:13px;font-weight:700;margin-bottom:6px">أقدر أدفع أونلاين؟</div>
       <div style="font-size:12.5px;color:var(--ink-70);margin-bottom:14px">لأ. الدفع كاش عند الاستلام بس.</div>
       <div style="font-size:13px;font-weight:700;margin-bottom:6px">أعدّل أوردر بعد ما بعته؟</div>
-      <div style="font-size:12.5px;color:var(--ink-70)">كلّمنا على واتساب برقم الأوردر وهنظبطه لو لسه متحضّرش.</div>
+      <div style="font-size:12.5px;color:var(--ink-70)">كلّمنا على 01005703783 برقم الأوردر وهنظبطه لو لسه متحضّرش.</div>
     </div>`;
-  initChat();
+  if (typeof initChat === 'function') initChat();
 }
 
 /* ===== الأدمن ===== */
@@ -732,14 +729,14 @@ const has = (t, words) => words.some((w) => t.includes(norm(w)));
 function faqReply(text) {
   const t = norm(text);
   const lastOrder = orders[0];
-  const waBtn = { label: 'كلّم صاحب المحل على واتساب', href: 'https://wa.me/' + BRAND.whatsapp };
+  const callBtn = { label: 'اتصل بالمطعم · ' + BRAND.phone, href: 'tel:' + BRAND.phone };
 
   if (!t) return { text: 'اكتب سؤالك وأنا أرد على طول.' };
   if (has(t, ['السلام', 'سلام عليكم', 'هاي', 'اهلا', 'أهلا'])) return { text: 'أهلًا بيك في ' + BRAND.name + ' 👋 اسألني عن المنيو، التوصيل، أو أوردرك.' };
   if (has(t, ['شكرا', 'تسلم', 'ربنا يكرمك'])) return { text: 'العفو يا فندم 🙏 أي حاجة تانية أنا هنا.' };
 
   if (has(t, ['وقت', 'بتوصلوا', 'كام دقيقه', 'كام دقيقة', 'مده', 'مدة', 'امتي يوصل', 'التوصيل'])) {
-    return { text: 'التوصيل من ٤٥ لـ ٦٠ دقيقة في الأوقات العادية، وساعة في وقت الزحمة. لو الأوردر اتأخر عن كده كلّمنا على واتساب ونتابعه معاك.' };
+    return { text: 'التوصيل من ٤٥ لـ ٦٠ دقيقة في الأوقات العادية، وساعة في وقت الزحمة. لو الأوردر اتأخر عن كده كلّمنا على ' + BRAND.phone + ' ونتابعه معاك.' };
   }
   if (has(t, ['الدفع', 'دفع', 'كاش', 'فيزا', 'فودافون', 'انستاباي', 'اونلاين', 'أونلاين'])) {
     return { text: 'الدفع كاش عند الاستلام بس — مفيش أي دفع أونلاين ولا بيانات كارت. بتدفع للمندوب لما الأوردر يوصلك.' };
@@ -754,7 +751,7 @@ function faqReply(text) {
     return { text: 'آخر أوردر ليك ' + lastOrder.code + ' حالته: ' + st + '. تفاصيله كاملة في «طلباتي».' };
   }
   if (has(t, ['الغاء', 'ألغي', 'الغاء الاوردر', 'تعديل', 'اعدل', 'أعدل', 'اغير'])) {
-    return { text: 'لو الأوردر لسه متحضّرش نقدر نعدّله. ابعتلنا رقم الأوردر على واتساب ونظبطه على طول.', action: waBtn };
+    return { text: 'لو الأوردر لسه متحضّرش نقدر نعدّله. اتصل بينا على ' + BRAND.phone + ' وقول رقم الأوردر وهنظبطه على طول.', action: callBtn };
   }
   if (has(t, ['العنوان', 'فين', 'مكان', 'فرع', 'لوكيشن', 'الموقع'])) {
     return { text: 'المحل: ' + BRAND.address + '. وبنوصّل لكل المناطق اللي حوالينا.' };
@@ -763,15 +760,15 @@ function faqReply(text) {
     return { text: 'مواعيدنا: ' + BRAND.hours + '.' };
   }
   if (has(t, ['تقييم', 'شكوي', 'شكوى', 'زفت', 'بارد', 'غلط', 'مش عاجب', 'سيء'])) {
-    return { text: 'آسفين على ده بجد. قولي إيه اللي حصل ورقم الأوردر، وهنعوّضك. لو تحب تكلم صاحب المحل مباشرة دوس تحت.', action: waBtn };
+    return { text: 'آسفين على ده بجد. قولي إيه اللي حصل ورقم الأوردر، وهنعوّضك. لو تحب تكلم صاحب المحل مباشرة دوس تحت.', action: callBtn };
   }
   if (has(t, ['تقييم', 'نجوم', 'رأي', 'رأى'])) {
     return { text: 'بعد ما الأوردر يتسلّم، هتلاقي زر «قيّم طلبك» في «طلباتي» — نجوم وتعليق لو حبيت.' };
   }
   if (has(t, ['شخص', 'صاحب المحل', 'انسان', 'إنسان', 'موظف'])) {
-    return { text: 'تحت أمرك — كلّم صاحب المحل على واتساب مباشرة.', action: waBtn };
+    return { text: 'تحت أمرك — اتصل بالمطعم على ' + BRAND.phone + ' مباشرة.', action: callBtn };
   }
-  return { text: 'مش متأكد إني فهمت السؤال ده. تقدر تسألني عن: المنيو والأسعار، وقت التوصيل، الدفع، أو حالة أوردرك. ولو تحب حد من المحل يرد عليك بنفسه:', action: waBtn };
+  return { text: 'مش متأكد إني فهمت السؤال ده. تقدر تسألني عن: المنيو والأسعار، وقت التوصيل، الدفع، أو حالة أوردرك. ولو تحب حد من المحل يرد عليك بنفسه:', action: callBtn };
 }
 
 let chatBusy = false;
