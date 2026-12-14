@@ -563,94 +563,13 @@ function renderSupport() {
 }
 
 /* ===== الأدمن ===== */
+/* اللوحة نفسها في admin.js (شكل ولوحة تحكم خاصة) — هنا بس التمرير */
 function renderAdmin() {
-  const page = $('#page-admin');
-  if (!adminUnlocked) {
-    page.innerHTML = `
-      <h1>لوحة الإدارة</h1>
-      <p class="hint" style="margin-bottom:16px">ادخل رمز الدخول.</p>
-      <div class="field"><input class="input" id="pin" type="tel" inputmode="numeric" placeholder="الرمز" dir="ltr" style="text-align:center;letter-spacing:6px" /></div>
-      <button class="btn" id="pinGo">دخول</button>`;
-    $('#pinGo').addEventListener('click', () => {
-      if ($('#pin').value.trim() === BRAND.adminPin) { adminUnlocked = true; renderAdmin(); }
-      else toast('الرمز غلط');
-    });
-    return;
-  }
-  const pend = orders.filter((o) => o.status === 'new').length;
-  page.innerHTML = `
-    <div class="row" style="margin-bottom:14px"><h1>لوحة الإدارة</h1><span class="chip new">${ar(pend)} جديد</span></div>
-
-    <div class="section-title">الأوردرات</div>
-    ${orders.length ? orders.map((o) => `
-      <div class="adm-row" style="align-items:flex-start">
-        <div style="min-width:0">
-          <div class="adm-t">${esc(o.code)} · ${money(o.total)}</div>
-          <div class="adm-s">${esc(o.name)} · ${esc(o.phone)}</div>
-          <div class="adm-s" style="margin-top:2px">${esc(o.address)}</div>
-          <div class="adm-s" style="margin-top:2px">${o.items.map((i) => esc(i.name) + ' ×' + ar(i.qty)).join(' · ')}</div>
-          <span class="chip ${(STATUS[o.status] || STATUS.new).cls}" style="margin-top:6px;display:inline-block">${(STATUS[o.status] || STATUS.new).label}</span>
-        </div>
-        <div class="adm-actions" style="flex-direction:column">
-          ${o.status === 'new' ? `<button class="mini ok" data-act="accept" data-id="${esc(o.id)}">اقبل</button><button class="mini bad" data-act="reject" data-id="${esc(o.id)}">ارفض</button>` : ''}
-          ${o.status === 'accepted' ? `<button class="mini blue" data-act="deliver" data-id="${esc(o.id)}">اتسلّم</button>` : ''}
-        </div>
-      </div>`).join('') : '<p class="hint">مفيش أوردرات.</p>'}
-
-    <div class="section-title">المنتجات والأسعار</div>
-    ${products.map((p) => `
-      <div class="adm-row">
-        <img src="${p.img}" style="width:40px;height:40px;border-radius:9px;object-fit:cover;flex:none" alt="" />
-        <div style="flex:1;min-width:0">
-          <input class="input" style="padding:7px 9px;font-size:13px" value="${esc(p.name)}" data-pname="${esc(p.id)}" />
-        </div>
-        <input class="input" style="width:78px;padding:7px 9px;font-size:13px;text-align:center" value="${p.price}" inputmode="numeric" data-pprice="${esc(p.id)}" />
-      </div>`).join('')}
-    <button class="btn ghost sm" id="saveProducts" style="width:100%;margin-bottom:6px">حفظ المنتجات والأسعار</button>
-
-    <div class="section-title">التقييمات</div>
-    ${reviews.length ? reviews.map((r) => {
-      const p = products.find((x) => x.id === r.productId);
-      return `<div class="adm-row">
-        <div style="min-width:0">
-          <div class="adm-t">${esc(p ? p.name : 'منتج')} · <span class="stars">${'★'.repeat(r.stars)}</span></div>
-          <div class="adm-s">${esc(r.author)}${r.text ? ' · ' + esc(r.text) : ''}</div>
-        </div>
-        <button class="mini bad" data-delrev="${esc(r.id)}">شيل</button>
-      </div>`;
-    }).join('') : '<p class="hint">مفيش تقييمات لسه.</p>'}`;
-
-  $$('#page-admin [data-act]').forEach((b) => b.addEventListener('click', () => {
-    const o = orders.find((x) => x.id === b.dataset.id);
-    if (!o) return;
-    o.status = b.dataset.act === 'accept' ? 'accepted' : b.dataset.act === 'reject' ? 'rejected' : 'delivered';
-    write(K.orders, orders);
-    renderAdmin();
-    toast('اتحدّث');
-  }));
-  $$('#page-admin [data-delrev]').forEach((b) => b.addEventListener('click', () => {
-    reviews = reviews.filter((r) => r.id !== b.dataset.delrev);
-    write(K.reviews, reviews);
-    renderAdmin();
-    toast('التقييم اتشال');
-  }));
-  const sp = $('#saveProducts');
-  if (sp) sp.addEventListener('click', () => {
-    $$('#page-admin [data-pname]').forEach((i) => {
-      const p = products.find((x) => x.id === i.dataset.pname);
-      if (p) p.name = i.value.trim() || p.name;
-    });
-    $$('#page-admin [data-pprice]').forEach((i) => {
-      const p = products.find((x) => x.id === i.dataset.pprice);
-      if (p) p.price = Math.max(0, Number(String(i.value).replace(/[^\d]/g, '')) || p.price);
-    });
-    write(K.products, products);
-    renderHome(); renderAdmin();
-    toast('المنتجات اتحفظت');
-  });
+  if (typeof renderAdminApp === 'function') return renderAdminApp();
+  $('#page-admin').innerHTML = '<h1>لوحة الإدارة</h1><p class="hint">تعذّر تحميل اللوحة.</p>';
 }
 
-/* ===== تنقل ===== */
+
 function go(name) {
   route = name;
   $$('.page').forEach((p) => p.classList.toggle('on', p.id === 'page-' + name));
