@@ -101,3 +101,72 @@ async function supaTrackOrder(code, phone) {
 if (typeof window !== 'undefined' && supaReady()) {
   setTimeout(function () { supaSyncProducts(); }, 400);
 }
+
+/* ---------- دخول الأدمن (Supabase Auth) ---------- */
+const SUPA_SESSION_KEY = 'kh_admin_session';
+
+function supaSession() {
+  try { const v = localStorage.getItem(SUPA_SESSION_KEY); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+}
+function supaSignOut() { try { localStorage.removeItem(SUPA_SESSION_KEY); } catch (e) {} }
+
+async function supaSignIn(email, pass) {
+  if (!supaReady()) return { error: 'الاتصال بالسيرفر مش متاح دلوقتي' };
+  try {
+    const res = await fetch(SUPA.url + '/auth/v1/token?grant_type=password', {
+      method: 'POST',
+      headers: { apikey: SUPA.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.access_token) {
+      const msg = (data && (data.error_description || data.msg || data.error)) || 'الإيميل أو الباسورد غلط';
+      return { error: msg === 'Invalid login credentials' ? 'الإيميل أو الباسورد غلط' : msg };
+    }
+    const sess = {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+      expires_at: Date.now() + ((data.expires_in || 3600) * 1000),
+      email: (data.user && data.user.email) || email
+    };
+    try { localStorage.setItem(SUPA_SESSION_KEY, JSON.stringify(sess)); } catch (e) {}
+    return { session: sess };
+  } catch (e) { return { error: 'مش قادر أوصل للسيرفر' }; }
+}
+
+async function supaAuthCall(path, opts) {
+  const s = supaSession();
+  if (!s || !s.access_token) return null;
+  const o = Object.assign({}, opts || {});
+  o.headers = Object.assign({
+    apikey: SUPA.key,
+    Authorization: 'Bearer ' + s.access_token,
+    'Content-Type': 'application/json'
+  }, o.headers || {});
+  if (o.body && typeof o.body !== 'string') o.body = JSON.stringify(o.body);
+  try {
+    const res = await fetch(SUPA.url + path, o);
+    const txt = await res.text();
+    let data = null;
+    try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+    if (!res.ok) { console.warn('[supa-auth]', path, res.status, data); return null; }
+    return data;
+  } catch (e) { return null; }
+}
+
+async function supaAdminOrders() {
+  const rows = await supaAuthCall('/rest/v1/orders?select=*&order=created_at.desc&limit=200');
+  if (!Array.isArray(rows)) return null;
+  return rows.map((r) => ({
+    id: r.id, code: r.code, name: r.customer_name, phone: r.phone, address: r.address,
+    items: r.items || [], total: Number(r.total), status: r.status,
+    createdAt: Date.parse(r.created_at) || 0, remote: true
+  }));
+}
+
+async function supaSetOrderStatus(id, status) {
+  const rows = await supaAuthCall('/rest/v1/orders?id=eq.' + encodeURIComponent(id), {
+    method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { status }
+  });
+  return rows !== null;
+}
