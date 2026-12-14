@@ -413,15 +413,16 @@ async function syncOrderStatuses() {
     try { r = await supaTrackOrder(o.code, o.phone); } catch (e) { r = null; }
     if (!r) continue;
     if (r.status && o.status !== r.status) { o.status = r.status; changed = true; }
-    if (r.driverId && o.driverId !== r.driverId) { o.driverId = r.driverId; changed = true; }
-    if (r.driverName && o.driverName !== r.driverName) { o.driverName = r.driverName; changed = true; }
-    if (r.status === 'delivered' && !o.driverRating && typeof supaCall === 'function') {
+    if (r.status === 'delivered' && typeof supaCall === 'function') {
       try {
         const rv = await supaCall('/rest/v1/rpc/driver_rating_for', { method: 'POST', body: { p_code: o.code, p_phone: String(o.phone).replace(/[^0-9]/g, '') } });
         if (rv && rv.has_driver) {
-          if (!o.driverId) { o.driverId = 'srv'; changed = true; }
-          if (rv.driver_name && !o.driverName) { o.driverName = rv.driver_name; changed = true; }
-          if (rv.stars && !o.driverRating) { o.driverRating = { stars: rv.stars, comment: rv.comment || '', ts: Date.now() }; changed = true; }
+          if (o.driverId !== 'srv') { o.driverId = 'srv'; changed = true; }
+          if (rv.driver_name && o.driverName !== rv.driver_name) { o.driverName = rv.driver_name; changed = true; }
+          if (rv.stars && (!o.driverRating || o.driverRating.stars !== rv.stars)) {
+            o.driverRating = { stars: rv.stars, comment: rv.comment || '', ts: (o.driverRating && o.driverRating.ts) || Date.now() };
+            changed = true;
+          }
         }
       } catch (e) {}
     }
@@ -457,8 +458,18 @@ function renderOrders() {
         </div>
         <div class="ototal"><span>حساب الأوردر · كاش عند الاستلام</span><span>${money(o.total)}</span></div>
         <div class="ofine">غير شامل حساب التوصيل</div>
-        ${canRate ? `<button class="btn sm" style="margin-top:10px;width:100%" data-rate="${esc(o.id)}">قيّم طلبك ⭐</button>` : ''}
-        ${o.status === 'delivered' && o.driverId ? `<button class="btn ghost sm" style="margin-top:8px;width:100%" data-drvrate="${esc(o.id)}">${o.driverRating ? 'تقييم المندوب: ' + '★'.repeat(o.driverRating.stars) : 'قيّم المندوب'}</button>` : ''}
+        ${o.status === 'delivered' ? `
+        <button class="orate-toggle" data-rtoggle="${esc(o.id)}">التقييمات <span class="rt-arrow">▾</span></button>
+        <div class="orate-body" id="orate-${esc(o.id)}" hidden>
+          <button class="orate-row" data-drvrate="${esc(o.id)}">
+            <span>تقييم المندوب${o.driverName && o.driverName !== 'srv' ? ' · ' + esc(o.driverName) : ''}</span>
+            <span class="rt-val">${o.driverRating ? '★'.repeat(o.driverRating.stars) : (o.driverId ? 'لسه مقيّمتوش' : 'مفيش مندوب على الأوردر')}</span>
+          </button>
+          <button class="orate-row" data-rate="${esc(o.id)}">
+            <span>تقييم المنتج</span>
+            <span class="rt-val">${canRate ? 'لسه فيه منتجات' : 'اتقيّم'}</span>
+          </button>
+        </div>` : ''}
       </div>`;
     }).join('')}`;
 }
@@ -814,6 +825,17 @@ document.addEventListener('click', (e) => {
   if (add) { addToCart(add.dataset.add, 1); return; }
   const open = e.target.closest('[data-open]');
   if (open) { openProduct(open.dataset.open); return; }
+  const rtg = e.target.closest('[data-rtoggle]');
+  if (rtg) {
+    const box = document.getElementById('orate-' + rtg.dataset.rtoggle);
+    if (box) {
+      const open = !box.hasAttribute('hidden');
+      if (open) box.setAttribute('hidden', ''); else box.removeAttribute('hidden');
+      const ar2 = rtg.querySelector('.rt-arrow');
+      if (ar2) ar2.textContent = open ? '▾' : '▴';
+    }
+    return;
+  }
   const rate = e.target.closest('[data-rate]');
   if (rate) { openRating(rate.dataset.rate); return; }
   const drate = e.target.closest('[data-drvrate]');
