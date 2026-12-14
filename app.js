@@ -705,7 +705,11 @@ window.addEventListener('hashchange', () => {
 /* boot() بتتنادى في آخر الحزمة (src/boot.js) بعد ما كل الملفات تتحمّل */
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {}));
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })
+      .then((reg) => { try { reg.update(); } catch (e) {} })
+      .catch(() => {});
+  });
 }
 /* آخر حاجة: إقلاع التطبيق بعد ما كل الـstate والشات اتعرفوا */
 boot();
