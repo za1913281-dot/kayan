@@ -206,3 +206,15 @@ async function supaDriverOrders(driverId) {
   });
   return Array.isArray(rows) ? rows : null;
 }
+
+async function supaCreateDriverLogin(driverId, email, password) {
+  const r = await supaAuthCall('/rest/v1/rpc/create_driver_login', {
+    method: 'POST', body: { p_driver: driverId, p_email: email, p_password: password }
+  });
+  return r && r.ok ? r : null;
+}
+
+async function supaDriverStats(driverId) {
+  const r = await supaAuthCall('/rest/v1/rpc/driver_stats', { method: 'POST', body: { p_driver: driverId } });
+  return r && !r.error ? r : null;
+}
