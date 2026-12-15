@@ -286,6 +286,7 @@ function renderCategory() {
           <img class="pcard-img" src="${p.img}" alt="${esc(p.name)}" loading="lazy" data-open="${esc(p.id)}" />
           <div class="pcard-body">
             <div class="pcard-name" data-open="${esc(p.id)}">${esc(p.name)}</div>
+            ${p.desc ? `<div class="pcard-desc" data-open="${esc(p.id)}" style="font-size:11.5px;line-height:1.5;color:#8a7a68;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(p.desc)}</div>` : ''}
             ${ratingLine(p.id)}
             <div class="pcard-foot">
               <div class="price">${money(p.price)}</div>
