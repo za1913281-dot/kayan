@@ -795,6 +795,7 @@ function admThreadView(phone) {
 
 /* ---------- الرسم ---------- */
 let admRemoteOrders = null;
+let admOrdersRevision = 0;
 let admRemoteDrivers = null;
 let admNotifs = null;
 let admDrvStats = {};
@@ -827,13 +828,14 @@ function admDriversForAssign() {
 }
 
 async function admLoadRemote() {
+  const orderRevision = admOrdersRevision;
   if (typeof supaSession !== 'function' || !supaSession()) return;
   const [rows, drv, nf] = await Promise.all([
     typeof supaAdminOrders === 'function' ? supaAdminOrders() : null,
     typeof supaAdminDrivers === 'function' ? supaAdminDrivers() : null,
     typeof supaNotifsAdmin === 'function' ? supaNotifsAdmin() : null
   ]);
-  if (Array.isArray(rows)) admRemoteOrders = rows;
+  if (Array.isArray(rows) && orderRevision === admOrdersRevision) admRemoteOrders = rows;
   if (Array.isArray(drv)) admRemoteDrivers = drv;
   if (Array.isArray(nf)) admNotifs = nf;
   if (Array.isArray(drv) && typeof supaDriverStats === 'function') {
@@ -852,7 +854,7 @@ function admUnlockedNow() {
   return false;
 }
 
-const ADM_BUILD = '2026-12-15 · 43';
+const ADM_BUILD = '2026-12-15 · 44';
 
 function admLoginForm() {
   const s = (typeof supaSession === 'function') ? supaSession() : null;
@@ -939,7 +941,9 @@ function renderAdminApp() {
         : await supaSetOrderStatus(remote.id, next);
       b.disabled = false;
       if (!ok) { toast('مش قادر أحدّث الأوردر'); return; }
-      remote.status = next;
+      admOrdersRevision++;
+      const current = (admRemoteOrders || []).find((o) => o.id === remote.id);
+      if (current) current.status = next;
       renderAdminApp();
       toast('اتحدّث على السيرفر');
       return;
@@ -1102,9 +1106,9 @@ function renderAdminApp() {
       sel.disabled = true;
       const res = await admSetShopDelivery(id, false);
       if (!res) { toast('مش قادر أسند الأوردر للإدارة'); renderAdminApp(); return; }
-      remote.driverId = res.driver_id;
-      remote.driverName = res.driver_name;
-      remote.status = res.status;
+      admOrdersRevision++;
+      const current = (admRemoteOrders || []).find((o) => o.id === id);
+      if (current) Object.assign(current, { driverId: res.driver_id, driverName: res.driver_name, status: res.status });
       renderAdminApp();
       toast('الأوردر اتسند للإدارة');
       return;
