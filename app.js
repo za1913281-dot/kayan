@@ -798,7 +798,27 @@ function renderSupport() {
 /* اللوحة نفسها في admin.js (شكل ولوحة تحكم خاصة) — هنا بس التمرير */
 function renderAdmin() {
   if (typeof renderAdminApp === 'function') return renderAdminApp();
-  $('#page-admin').innerHTML = '<h1>لوحة الإدارة</h1><p class="hint">تعذّر تحميل اللوحة.</p>';
+  /* admin.js ممكن يكون لسه بيحمّل (نت بطيء / كاش فاضي) — نستنى لحد ما يبقى جاهز بدل ما نطلع رسالة خطأ */
+  const page = $('#page-admin');
+  if (page) page.innerHTML = '<h1>لوحة الإدارة</h1><p class="hint">بنجهّز اللوحة…</p>';
+  if (window.__admWait) return;
+  window.__admWait = true;
+  let tries = 0;
+  const tick = setInterval(() => {
+    tries++;
+    if (typeof renderAdminApp === 'function') {
+      clearInterval(tick);
+      window.__admWait = false;
+      if (location.hash.indexOf('/admin') === 0) { try { renderAdminApp(); } catch (e) {} }
+      return;
+    }
+    if (tries > 100) {
+      clearInterval(tick);
+      window.__admWait = false;
+      const el = $('#page-admin');
+      if (el && typeof renderAdminApp !== 'function') el.innerHTML = '<h1>لوحة الإدارة</h1><p class="hint">تعذّر تحميل اللوحة. اقفل التطبيق وافتحه تاني.</p>';
+    }
+  }, 120);
 }
 
 
