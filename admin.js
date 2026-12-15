@@ -278,19 +278,21 @@ async function admSaveSection(cat) {
   for (const p of all) {
     const nameEl = document.querySelector('[data-adm-name="' + p.id + '"]');
     const priceEl = document.querySelector('[data-adm-price="' + p.id + '"]');
+    const descEl = document.querySelector('[data-adm-desc="' + p.id + '"]');
     const name = nameEl ? nameEl.value.trim() : p.name;
     const price = priceEl ? Number(String(priceEl.value).replace(/[^0-9.]/g, '')) : p.price;
+    const detail = descEl ? descEl.value.trim() : (p.detail || '');
     if (!name || !isFinite(price)) continue;
-    if (name === p.name && price === p.price) continue;
+    if (name === p.name && price === p.price && detail === (p.detail || '')) continue;
     const rid = p.remoteId || (p.remote ? p.id : null);
     if (rid && typeof supaAuthCall === 'function') {
       const r = await supaAuthCall('/rest/v1/products?id=eq.' + encodeURIComponent(rid), {
-        method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { name: name, price: price }
+        method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { name: name, price: price, detail: detail }
       });
       if (r !== null) ok++; else fail++;
     } else {
       const local = products.find((x) => x.id === p.id);
-      if (local) { local.name = name; local.price = price; ok++; }
+      if (local) { local.name = name; local.price = price; local.desc = detail; ok++; }
     }
   }
   write(K.products, products);
@@ -306,6 +308,7 @@ async function admCreateProduct() {
   const priceRaw = ($('#npPrice') || {}).value ? $('#npPrice').value : '';
   const price = Number(String(priceRaw).replace(/[^0-9.]/g, ''));
   const cat = ($('#npCat') || {}).value || admNewFor;
+  const detail = ($('#npDesc') || {}).value ? $('#npDesc').value.trim() : '';
   if (name.length < 2) { toast('اكتب اسم الصنف'); return; }
   if (!isFinite(price) || price <= 0) { toast('اكتب سعر صح'); return; }
   if (!cat) { toast('اختار القسم'); return; }
@@ -337,7 +340,7 @@ async function admCreateProduct() {
     const res = await fetch(SUPA.url + '/rest/v1/products', {
       method: 'POST',
       headers: { apikey: SUPA.key, Authorization: 'Bearer ' + (tok || SUPA.key), 'Content-Type': 'application/json', Prefer: 'return=representation' },
-      body: JSON.stringify({ category: cat, name: name, price: price, image_url: imageUrl, available: true, sort_order: 500 })
+      body: JSON.stringify({ category: cat, name: name, price: price, detail: detail, image_url: imageUrl, available: true, sort_order: 500 })
     });
     errStatus = res.status;
     const txt = await res.text();
@@ -357,6 +360,24 @@ async function admCreateProduct() {
   if (typeof supaSyncProducts === 'function') supaSyncProducts();
   renderAdminApp();
   toast('الصنف اتضاف ووصل للسيرفر');
+}
+
+async function admDeleteProduct(id) {
+  const row = admProdRows().find((x) => x.id === id);
+  if (!row) return;
+  if (!confirm('تحذف «' + row.name + '» من المنيو نهائي؟ الخطوة دي مش بترجع.')) return;
+  if (row.remote && typeof supaAuthCall === 'function') {
+    const r = await supaAuthCall('/rest/v1/products?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    if (r === null) { toast('مش قادر أحذف من السيرفر — جرّب تاني'); return; }
+    await admLoadProductsRemote();
+    if (typeof supaSyncProducts === 'function') supaSyncProducts();
+  }
+  if (typeof products !== 'undefined' && Array.isArray(products)) {
+    products = products.filter((x) => x.id !== id);
+    write(K.products, products);
+  }
+  renderAdminApp();
+  toast('الصنف اتحذف');
 }
 
 function admDbg(msg) {
@@ -461,10 +482,10 @@ function admProdRows() {
   if (admProductsRemote && admProductsRemote.length) {
     return admProductsRemote.map((r) => ({
       id: r.id, cat: r.category, name: r.name, price: Number(r.price),
-      img: r.image_url || '', available: r.available !== false, remote: true
+      img: r.image_url || '', detail: r.detail || '', available: r.available !== false, remote: true
     }));
   }
-  return admProductsFresh().map((p) => ({ id: p.id, cat: p.cat, name: p.name, price: Number(p.price), img: p.img, available: prodAvailable(p.id), remote: false }));
+  return admProductsFresh().map((p) => ({ id: p.id, cat: p.cat, name: p.name, price: Number(p.price), img: p.img, detail: p.desc || '', available: prodAvailable(p.id), remote: false }));
 }
 
 function admProdRow(p) {
@@ -477,11 +498,13 @@ function admProdRow(p) {
         </div>
         <input class="input ad-in ad-price" value="${esc(p.price)}" inputmode="numeric" data-adm-price="${esc(p.id)}" style="max-width:88px" />
       </div>
+      <textarea class="input ad-in" rows="2" data-adm-desc="${esc(p.id)}" placeholder="وصف المنتج (اختياري) — المكونات والتحضير" style="margin-top:6px;font-size:12px;min-height:46px;resize:vertical">${esc(p.detail || '')}</textarea>
       <div class="ad-actions" style="margin-top:8px">
         <button type="button" class="mini ghost" data-adm-imgpick="${esc(p.id)}">غيّر الصورة</button>
         <button type="button" class="mini ghost" data-adm-imgcam="${esc(p.id)}">كاميرا</button>
         <input id="img-${esc(p.id)}" type="file" accept="image/*" data-adm-img="${esc(p.id)}" style="position:absolute;opacity:0;width:1px;height:1px;overflow:hidden" tabindex="-1" aria-hidden="true" />
         <button class="mini ${p.available ? 'ok' : 'bad'}" data-adm-avail="${esc(p.id)}">${p.available ? 'متاح' : 'مش متاح'}</button>
+        <button type="button" class="mini bad" data-adm-del="${esc(p.id)}">حذف</button>
       </div>
     </div>`;
 }
@@ -525,6 +548,7 @@ function admNewProductForm(cat) {
       <option value="">اختار القسم…</option>
       ${(typeof CATEGORIES !== 'undefined' ? CATEGORIES : []).map((c) => `<option value="${esc(c.id)}" ${c.id === cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
     </select></div>
+    <div class="field"><textarea class="input" id="npDesc" rows="2" placeholder="وصف المنتج (اختياري) — المكونات والتحضير" style="min-height:52px;resize:vertical"></textarea></div>
     <div class="field">
       <div class="ad-actions" style="margin-bottom:6px">
         <button type="button" class="mini ok" id="npImgPick">اختار صورة</button>
@@ -993,6 +1017,7 @@ function renderAdminApp() {
     renderAdminApp();
     toast('الصورة اتغيّرت');
   }));
+  $$('#page-admin [data-adm-del]').forEach((b) => b.addEventListener('click', () => admDeleteProduct(b.dataset.admDel)));
   $$('#page-admin [data-adm-avail]').forEach((b) => b.addEventListener('click', async () => {
     const id = b.dataset.admAvail;
     const row = admProdRows().find((x) => x.id === id);
