@@ -1,5 +1,5 @@
 /* خدمة التطبيق — تفتح من غير نت، وتخلي التطبيق يتثبت على الشاشة الرئيسية */
-const VERSION = 'kayan-shop-v11';
+const VERSION = 'kayan-shop-v12';
 const SHELL = ['./app.html', './manifest.webmanifest', './icon.svg', './chatbot.js', './admin.js', './supa.js'];
 const SHELL_PATHS = new Set(SHELL.map((p) => new URL(p, self.location).pathname));
 
@@ -27,4 +27,8 @@ self.addEventListener('fetch', (e) => {
   if (url.origin === self.location.origin && SHELL_PATHS.has(url.pathname)) {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => { const c = res.clone(); caches.open(VERSION).then((k) => k.put(req, c)).catch(() => {}); return res; })));
   }
+});
+
+self.addEventListener('message', (e) => {
+  if (e && e.data && e.data.type === 'SKIP_WAITING') { try { self.skipWaiting(); } catch (err) {} }
 });
