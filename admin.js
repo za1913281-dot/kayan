@@ -359,24 +359,6 @@ async function admCreateProduct() {
   toast('الصنف اتضاف ووصل للسيرفر');
 }
 
-async function admDeleteProduct(id) {
-  const row = admProdRows().find((x) => x.id === id);
-  if (!row) return;
-  if (!confirm('تحذف «' + row.name + '» من المنيو نهائي؟ الخطوة دي مش بترجع.')) return;
-  if (row.remote && typeof supaAuthCall === 'function') {
-    const r = await supaAuthCall('/rest/v1/products?id=eq.' + encodeURIComponent(id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
-    if (r === null) { toast('مش قادر أحذف من السيرفر — جرّب تاني'); return; }
-    await admLoadProductsRemote();
-    if (typeof supaSyncProducts === 'function') supaSyncProducts();
-  }
-  if (typeof products !== 'undefined' && Array.isArray(products)) {
-    products = products.filter((x) => x.id !== id);
-    write(K.products, products);
-  }
-  renderAdminApp();
-  toast('الصنف اتحذف');
-}
-
 function admDbg(msg) {
   try {
     const el = document.getElementById('imgDbg');
@@ -500,7 +482,6 @@ function admProdRow(p) {
         <button type="button" class="mini ghost" data-adm-imgcam="${esc(p.id)}">كاميرا</button>
         <input id="img-${esc(p.id)}" type="file" accept="image/*" data-adm-img="${esc(p.id)}" style="position:absolute;opacity:0;width:1px;height:1px;overflow:hidden" tabindex="-1" aria-hidden="true" />
         <button class="mini ${p.available ? 'ok' : 'bad'}" data-adm-avail="${esc(p.id)}">${p.available ? 'متاح' : 'مش متاح'}</button>
-        <button type="button" class="mini bad" data-adm-del="${esc(p.id)}">حذف</button>
       </div>
     </div>`;
 }
@@ -1012,7 +993,6 @@ function renderAdminApp() {
     renderAdminApp();
     toast('الصورة اتغيّرت');
   }));
-  $$('#page-admin [data-adm-del]').forEach((b) => b.addEventListener('click', () => admDeleteProduct(b.dataset.admDel)));
   $$('#page-admin [data-adm-avail]').forEach((b) => b.addEventListener('click', async () => {
     const id = b.dataset.admAvail;
     const row = admProdRows().find((x) => x.id === id);
