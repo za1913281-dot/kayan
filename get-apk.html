@@ -33,7 +33,28 @@ const cfg = APPS[key] || APPS.customer;
     if (!cfg.parts) throw new Error('not ready');
     let b64 = '';
     for (let i = 1; i <= cfg.parts; i++) {
-      const r = await fetch(cfg.prefix + '.part' + i + '.txt', { cache: 'no-store' });
+      const r = await fetch(cfg.prefix + '.part' + i + '.txt?t=' + Date.now() + '-' + i, { cache: 'no-store' });
+      if (!r.ok) throw new Error('part ' + i + ' ' + r.status);
+      b64 += (await r.text()).trim();
+    }
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const blob = new Blob([bytes], { type: 'application/vnd.android.package-archive' });
+    const a = document.getElementById('dl');
+    a.href = URL.createObjectURL(blob);
+    a.setAttribute('download', cfg.file);
+    a.style.display = 'block';
+    a.textContent = 'حمّل ' + cfg.name + ' (APK)';
+    document.getElementById('msg').textContent = 'الملف جاهز — دوس الزرار تحت. لو المتصفح قال إن التحميل خطر، اختار «تحميل على أي حال» لأنه تطبيق مش من المتجر.';
+    document.getElementById('size').textContent = 'الحجم: ' + (bytes.length / 1048576).toFixed(2) + ' ميجا';
+  } catch (e) {
+    document.getElementById('msg').textContent = 'مش قادر أجهّز الملف دلوقتي، جرّب تحدّث الصفحة.';
+  }
+})();
+</script>
+</body>
+</html>
       if (!r.ok) throw new Error('part ' + i + ' ' + r.status);
       b64 += (await r.text()).trim();
     }
