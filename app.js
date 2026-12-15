@@ -114,11 +114,34 @@ const backBtn = (label) => `<button class="backbtn" data-go="home">
   ${label || 'الأقسام'}</button>`;
 
 /* ===== تقييمات ===== */
+/* تقييمات المنتجات من السيرفر: {productId: {avg, count}} — دي الأصل، والمحلي بديل بس */
+let srvRatings = {};
 function ratingOf(productId) {
+  const srv = srvRatings[productId];
+  if (srv && srv.count) return { avg: srv.avg, count: srv.count };
   const rs = reviews.filter((r) => r.productId === productId);
   if (!rs.length) return { avg: 0, count: 0 };
   const avg = rs.reduce((s, r) => s + r.stars, 0) / rs.length;
   return { avg: Math.round(avg * 10) / 10, count: rs.length };
+}
+
+async function loadProductRatings() {
+  if (typeof supaCall !== 'function') return srvRatings;
+  try {
+    const rows = await supaCall('/rest/v1/rpc/product_ratings', { method: 'POST', body: {} });
+    const map = {};
+    (Array.isArray(rows) ? rows : []).forEach((r) => {
+      if (!r || !r.product_id) return;
+      map[r.product_id] = { avg: Number(r.avg_stars) || 0, count: Number(r.cnt) || 0 };
+    });
+    srvRatings = map;
+  } catch (e) {}
+  if (typeof route !== 'undefined') {
+    if (route === 'home') renderHome();
+    if (route === 'category') renderCategory();
+    if (route === 'orders') renderOrders();
+  }
+  return srvRatings;
 }
 function starsHtml(avg) {
   let out = '';
@@ -545,8 +568,10 @@ function openRating(orderId) {
       $$('#sheetBody [data-s]').forEach((x) => x.classList.toggle('on', Number(x.dataset.s) <= picked));
       $('#rateSend').disabled = false;
     }));
-    $('#rateSend').addEventListener('click', () => {
+    $('#rateSend').addEventListener('click', async () => {
       if (!picked) return;
+      const starsNow = picked;
+      const textNow = $('#rateText').value.trim();
       reviews.unshift({
         id: 'r' + Date.now() + idx,
         productId: it.id,
@@ -557,7 +582,18 @@ function openRating(orderId) {
         createdAt: Date.now()
       });
       write(K.reviews, reviews);
-      picked = 0; idx++; draw();
+      picked = 0;
+      if (typeof supaCall === 'function' && o.code && o.phone) {
+        try {
+          const r = await supaCall('/rest/v1/rpc/rate_product', {
+            method: 'POST',
+            body: { p_code: o.code, p_phone: String(o.phone).replace(/[^0-9]/g, ''), p_product_id: it.id, p_stars: starsNow, p_comment: textNow }
+          });
+          if (r && r.ok) { toast('شكرًا — تقييمك اتسجل'); loadProductRatings(); }
+          else toast('التقييم اتحفظ على الجهاز، والسيرفر مش راضي يستقبله دلوقتي');
+        } catch (e) { toast('التقييم اتحفظ على الجهاز، والسيرفر مش راضي يستقبله دلوقتي'); }
+      }
+      idx++; draw();
     });
   };
   openSheet(); draw();
@@ -982,6 +1018,15 @@ if (document.readyState === 'loading') {
 }
 
 /* الإشعارات: بنجيبها أول ما التطبيق يفتح عشان العدّاد يبان */
+function bootRatings() {
+  if (typeof loadProductRatings === 'function') setTimeout(() => { loadProductRatings().catch(() => {}); }, 900);
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootRatings);
+} else {
+  bootRatings();
+}
+
 function bootNotifs() {
   if (typeof loadCustNotifs === 'function') setTimeout(() => { loadCustNotifs().catch(() => {}); }, 700);
 }
