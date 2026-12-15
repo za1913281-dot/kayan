@@ -130,9 +130,18 @@ async function supaTrackOrder(code, phone) {
   return { code: r.code, status: r.status, total: Number(r.total), items: r.items, driverId: r.driver_id || null, driverName: r.driver_name || null, createdAt: Date.parse(r.created_at) || Date.now() };
 }
 
-/* أول ما الصفحة تحمّل: نحدّث الأسعار والإتاحة من الداتابيز (لو الشبكة رجّعت) */
+/* أول ما الصفحة تحمّل: نحدّث الأسعار والإتاحة من الداتابيز (لو الشبكة رجّعت)
+   الشكل بيظهر فورًا من آخر نسخة محفوظة على الجهاز، والسيرفر بيصحّحها في الخلفية
+   من غير أي سبينر. وبنعيد المزامنة كل ١٠ ثواني وهي مفتوحة، وفورًا لما يرجع للتطبيق. */
 if (typeof window !== 'undefined' && supaReady()) {
-  setTimeout(function () { supaSyncProducts(); }, 400);
+  supaSyncProducts();
+  setInterval(function () {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') supaSyncProducts();
+  }, 10000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') supaSyncProducts();
+  });
+  window.addEventListener('focus', function () { supaSyncProducts(); });
 }
 
 /* ---------- دخول الأدمن (Supabase Auth) ---------- */
