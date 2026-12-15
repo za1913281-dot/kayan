@@ -308,9 +308,18 @@ async function admCreateProduct() {
   if (!isFinite(price) || price <= 0) { toast('اكتب سعر صح'); return; }
   if (!cat) { toast('اختار القسم'); return; }
   const imgInput = $('#npImg');
+  const addBtn = [...document.querySelectorAll('#page-admin button')].find((b) => b.innerText.trim() === 'أضف الصنف');
   let imageUrl = null;
   if (imgInput && imgInput.files && imgInput.files[0]) {
-    imageUrl = await admImageDataUrl(imgInput.files[0]);
+    if (addBtn) { addBtn.disabled = true; addBtn.textContent = 'بيجهّز الصورة…'; }
+    const res = await admImageDataUrl(imgInput.files[0]);
+    if (addBtn) { addBtn.textContent = 'بيتحمّل…'; }
+    if (!res || !res.ok) {
+      if (addBtn) { addBtn.disabled = false; addBtn.textContent = 'أضف الصنف'; }
+      toast((res && res.error) ? res.error : 'مش قادر أجهّز الصورة');
+      return;
+    }
+    imageUrl = res.dataUrl;
   }
   if (typeof supaAuthCall !== 'function') { toast('محتاج تدخل الأول'); return; }
   const rows = await supaAuthCall('/rest/v1/products', {
@@ -329,23 +338,41 @@ async function admCreateProduct() {
 }
 
 function admImageDataUrl(file) {
+  /* صور الموبايل بتيجي ٣–٦ ميجا وأحيانًا HEIC. بنصغّرها في المتصفح قبل الرفع،
+     ولو فشلت بنقول للمستخدم سبب واضح بدل ما نكمل من غير صورة. */
   return new Promise((resolve) => {
+    if (!file) { resolve({ ok: false, error: 'مفيش صورة مختارة' }); return; }
+    if (file.size > 25 * 1024 * 1024) { resolve({ ok: false, error: 'الصورة كبيرة أوي (أكتر من ٢٥ ميجا)' }); return; }
     const rd = new FileReader();
     rd.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const max = 420;
-        const r = Math.min(max / img.width, max / img.height, 1);
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        resolve(c.toDataURL('image/jpeg', 0.82));
+        try {
+          const max = 1000;
+          const r = Math.min(max / (img.width || max), max / (img.height || max), 1);
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round((img.width || max) * r));
+          c.height = Math.max(1, Math.round((img.height || max) * r));
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          let q = 0.8;
+          let out = c.toDataURL('image/jpeg', q);
+          /* لو لسه كبيرة، نقلل الجودة شوية لحد ما تبقى معقولة */
+          let guard = 0;
+          while (out.length > 700000 && guard < 5) { q -= 0.12; out = c.toDataURL('image/jpeg', Math.max(0.4, q)); guard++; }
+          if (!out || out.length < 100) { resolve({ ok: false, error: 'مش قادر أجهّز الصورة' }); return; }
+          resolve({ ok: true, dataUrl: out, w: c.width, h: c.height });
+        } catch (e) {
+          resolve({ ok: false, error: 'المتصفح مش قادر يقرا الصورة دي' });
+        }
       };
-      img.onerror = () => resolve(null);
+      img.onerror = () => resolve({ ok: false, error: 'الصورة دي مش مدعومة — جرّب صورة JPG أو PNG' });
       img.src = rd.result;
     };
-    rd.onerror = () => resolve(null);
-    rd.readAsDataURL(file);
+    rd.onerror = () => resolve({ ok: false, error: 'مش قادر أقرا الملف' });
+    try { rd.readAsDataURL(file); } catch (e) { resolve({ ok: false, error: 'مش قادر أقرا الملف' }); }
   });
 }
 
