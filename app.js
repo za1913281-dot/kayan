@@ -925,9 +925,34 @@ window.addEventListener('hashchange', () => {
 /* boot() بتتنادى في آخر الحزمة (src/boot.js) بعد ما كل الملفات تتحمّل */
 
 if ('serviceWorker' in navigator) {
+  const RELOAD_KEY = 'kh_sw_reloaded';
+  const activateNow = (reg) => {
+    try {
+      if (reg.waiting) { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); }
+    } catch (e) {}
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    /* نسخة جديدة أخدت السيطرة — نعمل ريفريش مرة واحدة بس عشان التطبيق مايفضلش على بيلد قديم */
+    try {
+      if (sessionStorage.getItem(RELOAD_KEY)) return;
+      sessionStorage.setItem(RELOAD_KEY, '1');
+    } catch (e) {}
+    location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })
-      .then((reg) => { try { reg.update(); } catch (e) {} })
+      .then((reg) => {
+        try { reg.update(); } catch (e) {}
+        activateNow(reg);
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) activateNow(reg);
+          });
+        });
+        setInterval(() => { try { reg.update(); } catch (e) {} }, 60000);
+      })
       .catch(() => {});
   });
 }
