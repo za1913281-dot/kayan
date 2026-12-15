@@ -324,7 +324,16 @@ function renderCheckout() {
     <p class="hint" style="margin-bottom:16px">خطوتين وخلاص — الدفع كاش عند الاستلام.</p>
 
     <div style="background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:16px">
-      ${lines.map((l) => `<div class="oline" style="font-size:13px;padding:4px 0"><span>${esc(l.p.name)} × ${ar(l.qty)}</span><b>${money(l.p.price * l.qty)}</b></div>`).join('')}
+      ${lines.map((l) => `<div class="oline" style="font-size:13px;padding:6px 0;align-items:center;gap:8px">
+        <span style="flex:1">${esc(l.p.name)}</span>
+        <span class="cqty" style="display:inline-flex;align-items:center;gap:6px;flex:none">
+          <button class="cq" data-cq="-1" data-cid="${esc(l.p.id)}" aria-label="قلل الكمية" style="width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line);background:#fff;font-weight:800;line-height:1">−</button>
+          <b style="min-width:16px;text-align:center">${ar(l.qty)}</b>
+          <button class="cq" data-cq="1" data-cid="${esc(l.p.id)}" aria-label="زود الكمية" style="width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line);background:#fff;font-weight:800;line-height:1">+</button>
+        </span>
+        <b style="flex:none;min-width:52px;text-align:left">${money(l.p.price * l.qty)}</b>
+        <button class="cdel" data-cdel="${esc(l.p.id)}" aria-label="شيل الصنف" style="flex:none;color:var(--bad);font-size:11.5px;font-weight:700;padding:2px 4px">شيل</button>
+      </div>`).join('')}
       <div class="ototal"><span>حساب الأوردر · كاش عند الاستلام</span><span>${money(cartTotal())}</span></div>
       <div class="ofine">غير شامل حساب التوصيل</div>
     </div>
@@ -354,6 +363,23 @@ function renderCheckout() {
     <button class="btn" id="confirmOrder" style="margin-top:6px">تأكيد الأوردر · ${money(cartTotal())}</button>
     <p class="hint" style="text-align:center;margin-top:10px">حساب الأوردر غير شامل حساب التوصيل. مفيش أي دفع أونلاين — بتدفع كاش لما يوصلك.</p>`;
 
+  $$('#page-checkout [data-cq]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.cid;
+    const d = Number(b.dataset.cq);
+    const next = (cart[id] || 0) + d;
+    if (next <= 0) delete cart[id]; else cart[id] = next;
+    write(K.cart, cart);
+    renderCartBar();
+    renderCheckout();
+    toast(next <= 0 ? 'اتشال من السلة' : 'اتحدّثت الكمية');
+  }));
+  $$('#page-checkout [data-cdel]').forEach((b) => b.addEventListener('click', () => {
+    delete cart[b.dataset.cdel];
+    write(K.cart, cart);
+    renderCartBar();
+    renderCheckout();
+    toast('الصنف اتشال من السلة');
+  }));
   $('#confirmOrder').addEventListener('click', () => {
     const name = $('#fName').value.trim();
     const phone = $('#fPhone').value.trim();
@@ -366,6 +392,7 @@ function renderCheckout() {
 }
 
 async function placeOrder({ name, phone, addr }) {
+  if (!cartLines().length) { toast('السلة فاضية — ضيف صنف الأول'); go('home'); return; }
   const num = 1000 + orders.length + 1;
   const order = {
     id: 'o' + Date.now(),
