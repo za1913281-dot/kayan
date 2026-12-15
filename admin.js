@@ -281,8 +281,9 @@ async function admSaveSection(cat) {
     const price = priceEl ? Number(String(priceEl.value).replace(/[^0-9.]/g, '')) : p.price;
     if (!name || !isFinite(price)) continue;
     if (name === p.name && price === p.price) continue;
-    if (p.remote && typeof supaAuthCall === 'function') {
-      const r = await supaAuthCall('/rest/v1/products?id=eq.' + encodeURIComponent(p.id), {
+    const rid = p.remoteId || (p.remote ? p.id : null);
+    if (rid && typeof supaAuthCall === 'function') {
+      const r = await supaAuthCall('/rest/v1/products?id=eq.' + encodeURIComponent(rid), {
         method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { name: name, price: price }
       });
       if (r !== null) ok++; else fail++;
