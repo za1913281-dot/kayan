@@ -68,7 +68,23 @@ function supaMergeProducts(rows) {
     if (!Number.isNaN(price) && local.price !== price) { local.price = price; changed++; }
     if (local.available === false && r.available === true) { local.available = true; changed++; }
     if (local.available !== false && r.available === false) { local.available = false; changed++; }
+    if (r.id && local.remoteId !== r.id) { local.remoteId = r.id; changed++; }
+    if (r.image_url && local.img !== r.image_url) { local.img = r.image_url; changed++; }
+    if (r.detail !== undefined && String(local.desc || '') !== String(r.detail || '')) { local.desc = r.detail || ''; changed++; }
+    if (r.category && local.cat !== r.category) { local.cat = r.category; changed++; }
   });
+  /* الأصناف اللي اتشالت من اللوحة تتشال من كاش العميل كمان
+     (بنشيل بس اللي معروف إنه جاي من السيرفر — اللي معاه remoteId) */
+  if (rows.length) {
+    const ids = {};
+    rows.forEach((r) => { if (r.id) ids[String(r.id)] = 1; });
+    const before = products.length;
+    for (let i = products.length - 1; i >= 0; i--) {
+      const p = products[i];
+      if (p && p.remoteId && !ids[String(p.remoteId)]) { products.splice(i, 1); changed++; }
+    }
+    if (products.length !== before) changed++;
+  }
   if (changed) {
     try { write(K.products, products); } catch (e) {}
   }
