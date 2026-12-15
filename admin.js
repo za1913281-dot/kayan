@@ -262,6 +262,64 @@ async function admSetShopDelivery(orderId, delivered) {
   });
   return Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
 }
+/* Thermal receipt: use the order's saved prices, not today's menu. */
+function admReceiptMarkup(o) {
+  const fmt = new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 });
+  const amount = (v) => v != null && v !== '' && Number.isFinite(Number(v)) ? fmt.format(Number(v)) + ' ج' : 'غير مسجّل';
+  const present = (v) => esc(String(v == null ? '' : v).trim() || 'غير مسجّل');
+  const date = Number(o.createdAt) ? new Date(Number(o.createdAt)) : null;
+  const when = date && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat('ar-EG', {
+    timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', minute: '2-digit'
+  }).format(date) : 'غير مسجّل';
+  return `<h1>كشري هند</h1>
+    <div class="kh-rx-center"><strong>أوردر <bdi>${present(o.code)}</bdi></strong><div>${esc(when)}</div></div>
+    <div class="kh-rx-block">
+      <div><strong>العميل:</strong> ${present(o.name)}</div>
+      <div><strong>التليفون:</strong> <bdi dir="ltr">${present(o.phone)}</bdi></div>
+      <div><strong>العنوان:</strong> ${present(o.address)}</div>
+    </div>
+    <div class="kh-rx-block"><strong>الأصناف</strong>
+      ${(Array.isArray(o.items) ? o.items : []).map((i) => {
+        const valid = i.price != null && i.price !== '' && Number.isFinite(Number(i.price)) && i.qty != null && i.qty !== '' && Number.isFinite(Number(i.qty));
+        return `<div class="kh-rx-item"><strong>${present(i.name)}</strong><div>الكمية ${present(ar(i.qty))} × ${amount(i.price)}</div><div>حساب الصنف: ${amount(valid ? Number(i.qty) * Number(i.price) : null)}</div></div>`;
+      }).join('')}
+    </div>
+    <div class="kh-rx-block kh-rx-total"><strong>الإجمالي: ${amount(o.total)}</strong><div>التوصيل غير مشمول</div></div>`;
+}
+
+function admPrintReceipt(o) {
+  const old = document.getElementById('kh-print-receipt');
+  if (old) old.remove();
+  const root = document.createElement('section');
+  root.id = 'kh-print-receipt';
+  root.lang = 'ar-EG';
+  root.dir = 'rtl';
+  const sheet = document.createElement('style');
+  sheet.textContent = `
+    #kh-print-receipt{position:fixed;top:0;left:-10000px;pointer-events:none;width:58mm;box-sizing:border-box;padding:3mm 3.5mm 4mm;min-height:0;background:#fff;color:#000;font:400 10pt/1.55 Cairo,"Noto Sans Arabic",Arial,sans-serif;text-align:right;white-space:normal;overflow-wrap:anywhere;letter-spacing:normal;}
+    #kh-print-receipt h1{font:800 16pt/1.5 Cairo,"Noto Sans Arabic",Arial,sans-serif;margin:0 0 1mm;text-align:center;color:#000;}
+    #kh-print-receipt strong{font-weight:800;}
+    #kh-print-receipt .kh-rx-center{text-align:center;}
+    #kh-print-receipt .kh-rx-block{border-top:1px dashed #000;margin-top:2mm;padding-top:2mm;}
+    #kh-print-receipt .kh-rx-item{margin-top:1.5mm;break-inside:avoid;}
+    #kh-print-receipt .kh-rx-total{font-size:11pt;break-inside:avoid;}
+    @media print{
+      html:has(body.kh-printing-receipt),body.kh-printing-receipt{background:#fff!important;color:#000!important;margin:0!important;padding:0!important;height:auto!important;min-height:0!important;overflow:visible!important;}
+      body.kh-printing-receipt > :not(#kh-print-receipt){display:none!important;}
+      body.kh-printing-receipt > #kh-print-receipt{display:block!important;position:static!important;margin:0!important;}
+    }`;
+  root.appendChild(sheet);
+  root.insertAdjacentHTML('beforeend', admReceiptMarkup(o));
+  document.body.appendChild(root);
+  const lengthMm = Math.max(40, Math.ceil(root.getBoundingClientRect().height * 25.4 / 96) + 2);
+  sheet.textContent += '\n@media print{@page{size:58mm ' + lengthMm + 'mm;margin:0;}}';
+  document.body.classList.add('kh-printing-receipt');
+  const done = () => { root.remove(); document.body.classList.remove('kh-printing-receipt'); };
+  window.addEventListener('afterprint', done, { once: true });
+  try { window.print(); }
+  catch (_) { window.removeEventListener('afterprint', done); done(); toast('الطباعة مش متاحة هنا. افتح لوحة الإدارة في المتصفح وجرب تاني.'); }
+}
+
 function admOrders() {
   const list = admOrdersSource();
   return `
@@ -281,6 +339,7 @@ function admOrders() {
           ${o.status === 'new' ? `<button class="mini ok" data-adm-act="accept" data-id="${esc(o.id)}">اقبل</button><button class="mini bad" data-adm-act="reject" data-id="${esc(o.id)}">ارفض</button>` : ''}
           ${o.status === 'accepted' ? `<button class="mini blue" data-adm-act="deliver" data-id="${esc(o.id)}">${admIsShop(o) ? 'تم التوصيل من الإدارة' : 'اتسلّم'}</button>` : ''}
           <button class="mini ghost" data-adm-chat="${esc(o.phone)}">كلّمه</button>
+          <button type="button" class="mini ghost" data-adm-print="${esc(o.id)}">طباعة</button>
           ${o.status !== 'delivered' && o.status !== 'rejected' ? `<select class="input ad-in" data-adm-assign="${esc(o.id)}" style="padding:5px 7px;font-size:11.5px">
             <option value="" disabled ${!o.driverId && !admIsShop(o) ? 'selected' : ''}>إسناد التوصيل…</option>
             <option value="admin" ${admIsShop(o) ? 'selected' : ''} ${o.remote && !o.driverId && ['new', 'accepted'].includes(o.status) ? '' : 'disabled'}>الإدارة</option>
@@ -615,6 +674,7 @@ function admCustomer(phone) {
       <div class="ad-card">
         <div class="ad-row1"><b>${esc(o.code)}</b><span class="chip ${admSt(o.status).cls}">${admSt(o.status).label}</span><b style="margin-inline-start:auto">${money(o.total)}</b></div>
         <div class="ad-sub">${(o.items || []).map((i) => esc(i.name) + ' ×' + ar(i.qty)).join(' · ')}</div>
+        <div class="ad-actions"><button type="button" class="mini ghost" data-adm-print="${esc(o.id)}">طباعة</button></div>
       </div>`).join('')}`;
 }
 
@@ -854,7 +914,7 @@ function admUnlockedNow() {
   return false;
 }
 
-const ADM_BUILD = '2026-12-15 · 44';
+const ADM_BUILD = '2026-12-15 · 45';
 
 function admLoginForm() {
   const s = (typeof supaSession === 'function') ? supaSession() : null;
@@ -929,6 +989,10 @@ function renderAdminApp() {
     const list = admThreadGet(admThread).map((m) => Object.assign({}, m, { seen: true }));
     admWrite(admThreadKey(admThread), list);
     admScreen = 'thread'; renderAdminApp();
+  }));
+  $$('#page-admin [data-adm-print]').forEach((b) => b.addEventListener('click', () => {
+    const o = admOrdersSource().find((x) => String(x.id) === b.dataset.admPrint);
+    if (o) admPrintReceipt(o);
   }));
   $$('#page-admin [data-adm-act]').forEach((b) => b.addEventListener('click', async () => {
     const next = b.dataset.admAct === 'accept' ? 'accepted' : b.dataset.admAct === 'reject' ? 'rejected' : 'delivered';
