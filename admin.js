@@ -323,12 +323,25 @@ async function admCreateProduct() {
     imageUrl = res.dataUrl;
   }
   if (typeof supaAuthCall !== 'function') { toast('محتاج تدخل الأول'); return; }
-  const rows = await supaAuthCall('/rest/v1/products', {
-    method: 'POST', headers: { Prefer: 'return=representation' },
-    body: { category: cat, name: name, price: price, image_url: imageUrl, available: true, sort_order: 500 }
-  });
+  let rows = null, errStatus = 0, errText = '';
+  try {
+    const sess = (typeof supaSession === 'function') ? supaSession() : null;
+    const tok = sess && (sess.access_token || sess.accessToken);
+    const res = await fetch(SUPA.url + '/rest/v1/products', {
+      method: 'POST',
+      headers: { apikey: SUPA.key, Authorization: 'Bearer ' + (tok || SUPA.key), 'Content-Type': 'application/json', Prefer: 'return=representation' },
+      body: JSON.stringify({ category: cat, name: name, price: price, image_url: imageUrl, available: true, sort_order: 500 })
+    });
+    errStatus = res.status;
+    const txt = await res.text();
+    if (res.ok) { try { rows = JSON.parse(txt); } catch (e) { rows = null; } }
+    else { errText = String(txt || '').slice(0, 160); }
+  } catch (e) { errText = String(e).slice(0, 160); }
   if (!Array.isArray(rows) || !rows.length) {
-    toast('مش قادر أضيف الصنف — جرّب تاني، ولو الجلسة خلصت هتتجدد لوحدها');
+    if (addBtn) { addBtn.disabled = false; addBtn.textContent = 'أضف الصنف'; }
+    toast(errStatus === 401 || errStatus === 403
+      ? 'الجلسة خلصت (' + errStatus + ') — سجّل خروج وادخل تاني'
+      : ('فشل الحفظ' + (errStatus ? ' (' + errStatus + ')' : '') + (errText ? ': ' + errText : '')));
     return;
   }
   admNewFor = null;
