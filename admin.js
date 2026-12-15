@@ -447,8 +447,9 @@ function admProdRow(p) {
         <input class="input ad-in ad-price" value="${esc(p.price)}" inputmode="numeric" data-adm-price="${esc(p.id)}" style="max-width:88px" />
       </div>
       <div class="ad-actions" style="margin-top:8px">
-        <label class="mini ghost" for="img-${esc(p.id)}">غيّر الصورة</label>
-        <input id="img-${esc(p.id)}" type="file" accept="image/*" data-adm-img="${esc(p.id)}" style="display:none" />
+        <button type="button" class="mini ghost" data-adm-imgpick="${esc(p.id)}">غيّر الصورة</button>
+        <button type="button" class="mini ghost" data-adm-imgcam="${esc(p.id)}">كاميرا</button>
+        <input id="img-${esc(p.id)}" type="file" accept="image/*" data-adm-img="${esc(p.id)}" style="position:absolute;opacity:0;width:1px;height:1px;overflow:hidden" tabindex="-1" aria-hidden="true" />
         <button class="mini ${p.available ? 'ok' : 'bad'}" data-adm-avail="${esc(p.id)}">${p.available ? 'متاح' : 'مش متاح'}</button>
       </div>
     </div>`;
@@ -493,8 +494,12 @@ function admNewProductForm(cat) {
       ${(typeof CATEGORIES !== 'undefined' ? CATEGORIES : []).map((c) => `<option value="${esc(c.id)}" ${c.id === cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
     </select></div>
     <div class="field">
-      <label class="mini ghost" for="npImg" style="display:inline-block">صورة (اختياري)</label>
-      <input id="npImg" type="file" accept="image/*" style="display:none" />
+      <div class="ad-actions" style="margin-bottom:6px">
+        <button type="button" class="mini ok" id="npImgPick">اختار صورة</button>
+        <button type="button" class="mini ghost" id="npImgCam">صورة من الكاميرا</button>
+        <button type="button" class="mini bad" id="npImgClear" style="display:none">شيل الصورة</button>
+      </div>
+      <input id="npImg" type="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px;overflow:hidden" tabindex="-1" aria-hidden="true" />
       <div id="npImgName" class="ad-sub">مفيش صورة مختارة</div>
       <div id="imgDbg" class="ad-sub" style="display:none;font-family:monospace;font-size:10.5px;color:#8a6a1e;background:#FFF8EC;border:1px dashed #E0C890;border-radius:8px;padding:6px;margin-top:6px;white-space:pre-wrap"></div>
       <img id="npImgPreview" alt="" style="display:none;width:76px;height:76px;object-fit:cover;border-radius:10px;margin-top:6px;border:1px solid #e9ddc9" />
@@ -871,14 +876,32 @@ function renderAdminApp() {
   const npCancel = $('#npCancel');
   if (npCancel) npCancel.addEventListener('click', () => { admNewFor = null; renderAdminApp(); });
   const npImg = $('#npImg');
+  const npPick = $('#npImgPick'), npCam = $('#npImgCam'), npClear = $('#npImgClear');
+  const openNp = (cam) => {
+    if (!npImg) return;
+    if (cam) npImg.setAttribute('capture', 'environment'); else npImg.removeAttribute('capture');
+    admDbg(cam ? '٠) فتح الكاميرا…' : '٠) فتح اختيار الصور…');
+    npImg.value = '';
+    npImg.click();
+  };
+  if (npPick) npPick.addEventListener('click', () => openNp(false));
+  if (npCam) npCam.addEventListener('click', () => openNp(true));
+  if (npClear) npClear.addEventListener('click', () => {
+    if (npImg) npImg.value = '';
+    const n = $('#npImgName'); if (n) n.textContent = 'مفيش صورة مختارة';
+    const pv = $('#npImgPreview'); if (pv) { pv.removeAttribute('src'); pv.style.display = 'none'; }
+    npClear.style.display = 'none';
+    admDbg('اتشالت الصورة');
+  });
   if (npImg) npImg.addEventListener('change', () => {
     const f = npImg.files && npImg.files[0];
     const nameEl = $('#npImgName');
     const prev = $('#npImgPreview');
-    if (!f) { if (nameEl) nameEl.textContent = 'مفيش صورة مختارة'; if (prev) prev.style.display = 'none'; return; }
+    if (!f) { if (nameEl) nameEl.textContent = 'مفيش صورة مختارة'; if (prev) prev.style.display = 'none'; if (npClear) npClear.style.display = 'none'; return; }
     if (nameEl) nameEl.textContent = 'الصورة اتظبطت: ' + f.name;
     const url = URL.createObjectURL(f);
     if (prev) { prev.src = url; prev.style.display = 'block'; }
+    if (npClear) npClear.style.display = 'inline-block';
   });
   const npSave = $('#npSave');
   if (npSave) npSave.addEventListener('click', () => admCreateProduct());
@@ -898,37 +921,45 @@ function renderAdminApp() {
     renderAdminApp();
     toast('المنتجات اتحدّثت');
   });
-  $$('#page-admin [data-adm-img]').forEach((inp) => inp.addEventListener('change', () => {
+  $$('#page-admin [data-adm-imgpick]').forEach((b) => b.addEventListener('click', () => {
+    const inp = document.getElementById('img-' + b.dataset.admImgpick);
+    if (!inp) return;
+    inp.removeAttribute('capture');
+    inp.value = '';
+    inp.click();
+  }));
+  $$('#page-admin [data-adm-imgcam]').forEach((b) => b.addEventListener('click', () => {
+    const inp = document.getElementById('img-' + b.dataset.admImgcam);
+    if (!inp) return;
+    inp.setAttribute('capture', 'environment');
+    inp.value = '';
+    inp.click();
+  }));
+  $$('#page-admin [data-adm-img]').forEach((inp) => inp.addEventListener('change', async () => {
     const file = inp.files && inp.files[0];
     if (!file) return;
     const pid = inp.dataset.admImg;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        /* نصغّر الصورة قبل الحفظ عشان مساحة الجهاز */
-        const max = 420;
-        const scale = Math.min(1, max / Math.max(img.width, img.height));
-        const cv = document.createElement('canvas');
-        cv.width = Math.round(img.width * scale);
-        cv.height = Math.round(img.height * scale);
-        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-        const dataUrl = cv.toDataURL('image/jpeg', 0.72);
-        const p = products.find((x) => x.id === pid);
-        if (!p) return;
-        p.img = dataUrl;
-        /* الصورة بتتحفظ في IndexedDB (مش في localStorage) */
-        if (typeof idbPut === 'function') {
-          idbPut(pid, dataUrl).then(() => { renderAdminApp(); toast('الصورة اتغيّرت'); })
-            .catch(() => { toast('تعذّر حفظ الصورة على الجهاز'); });
-        } else {
-          renderAdminApp();
-          toast('الصورة اتغيّرت');
-        }
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+    const res = await admImageDataUrl(file);
+    if (!res || !res.ok) { toast((res && res.error) ? res.error : 'مش قادر أجهّز الصورة'); return; }
+    const p = products.find((x) => x.id === pid);
+    if (p) p.img = res.dataUrl;
+    if (typeof idbPut === 'function') { try { await idbPut(pid, res.dataUrl); } catch (e) {} }
+    const row = admProdRows().find((x) => x.id === pid);
+    if (row && row.remote && typeof supaAuthCall === 'function') {
+      admDbg('٤) بيرفع الصورة الجديدة على السيرفر…');
+      const r = await supaAuthCall('/rest/v1/products?id=eq.' + encodeURIComponent(pid), {
+        method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { image_url: res.dataUrl }
+      });
+      if (r === null) { toast('الصورة اتظبطت على الجهاز بس مش وصلت للسيرفر — جرّب تاني'); renderAdminApp(); return; }
+      admDbg('٥) الصورة وصلت للسيرفر ✓');
+      await admLoadProductsRemote();
+      if (typeof supaSyncProducts === 'function') supaSyncProducts();
+      renderAdminApp();
+      toast('الصورة اتغيّرت ووصلت للسيرفر');
+      return;
+    }
+    renderAdminApp();
+    toast('الصورة اتغيّرت');
   }));
   $$('#page-admin [data-adm-avail]').forEach((b) => b.addEventListener('click', async () => {
     const id = b.dataset.admAvail;
