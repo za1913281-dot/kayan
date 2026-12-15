@@ -317,10 +317,15 @@ async function admCreateProduct() {
     if (addBtn) { addBtn.textContent = 'بيتحمّل…'; }
     if (!res || !res.ok) {
       if (addBtn) { addBtn.disabled = false; addBtn.textContent = 'أضف الصنف'; }
-      toast((res && res.error) ? res.error : 'مش قادر أجهّز الصورة');
-      return;
+      const why = (res && res.error) ? res.error : 'مش قادر أجهّز الصورة';
+      admDbg('٤) وقفت: ' + why);
+      toast(why);
+      if (!confirm(why + '\n\nأحفظ الصنف من غير صورة؟')) return;
+      imageUrl = null;
+    } else {
+      imageUrl = res.dataUrl;
+      if (res.original) admDbg('٤) هيرفع الصورة الأصلية زي ما هي');
     }
-    imageUrl = res.dataUrl;
   }
   if (typeof supaAuthCall !== 'function') { toast('محتاج تدخل الأول'); return; }
   admDbg('٤) بيرفع على السيرفر…' + (imageUrl ? (' · الصورة ' + Math.round(imageUrl.length / 1024) + 'KB') : ' · من غير صورة'));
@@ -364,43 +369,68 @@ function admDbg(msg) {
 
 function admImageDataUrl(file) {
   /* صور الموبايل بتيجي ٣–٦ ميجا وأحيانًا HEIC. بنصغّرها في المتصفح قبل الرفع،
-     ولو فشلت بنقول للمستخدم سبب واضح بدل ما نكمل من غير صورة. */
+     ولو التصغير فشل بنرفع الملف زي ما هو بدل ما العملية توقف في نصها من غير أي رسالة. */
   return new Promise((resolve) => {
-    admDbg('١) اختيار: ' + (file ? (file.name + ' · ' + Math.round(file.size / 1024) + 'KB · ' + (file.type || 'نوع غير معروف')) : 'مفيش ملف'));
+    const kb = file ? Math.round(file.size / 1024) : 0;
+    admDbg('١) اختيار: ' + (file ? (file.name + ' · ' + kb + 'KB · ' + (file.type || 'نوع غير معروف')) : 'مفيش ملف'));
     if (!file) { resolve({ ok: false, error: 'مفيش صورة مختارة' }); return; }
-    if (file.size > 25 * 1024 * 1024) { resolve({ ok: false, error: 'الصورة كبيرة أوي (أكتر من ٢٥ ميجا)' }); return; }
+    if (file.size > 40 * 1024 * 1024) { resolve({ ok: false, error: 'الصورة كبيرة أوي (' + Math.round(kb / 1024) + ' ميجا) — أقصى حاجة ٤٠ ميجا' }); return; }
+
+    const asOriginal = (why) => {
+      if (file.size > 4 * 1024 * 1024) {
+        admDbg('٣) ' + why + ' — والملف أكبر من ٤ ميجا فمش هينفع يترفع زي ما هو');
+        resolve({ ok: false, error: why + ' — وصوّرها تاني بجودة أقل' });
+        return;
+      }
+      admDbg('٣) ' + why + ' — هرفع الملف زي ما هو (' + kb + 'KB)');
+      const fr = new FileReader();
+      fr.onload = () => {
+        const out = String(fr.result || '');
+        if (!out || out.length < 100) { resolve({ ok: false, error: why }); return; }
+        resolve({ ok: true, dataUrl: out, original: true });
+      };
+      fr.onerror = () => resolve({ ok: false, error: why });
+      try { fr.readAsDataURL(file); } catch (e) { resolve({ ok: false, error: why }); }
+    };
+
     const rd = new FileReader();
+    rd.onerror = () => asOriginal('مش قادر أقرأ الملف من الموبايل');
     rd.onload = () => {
       const img = new Image();
+      let settled = false;
+      const timer = setTimeout(() => { if (settled) return; settled = true; asOriginal('الصورة خدت وقت طويل وهي بتتفك'); }, 20000);
       img.onload = () => {
-        admDbg('٢) الصورة اتقرأت: ' + img.width + '×' + img.height);
+        if (settled) return; settled = true; clearTimeout(timer);
         try {
+          admDbg('٢) الصورة اتقرأت: ' + img.width + '×' + img.height);
           const max = 1000;
           const r = Math.min(max / (img.width || max), max / (img.height || max), 1);
           const c = document.createElement('canvas');
           c.width = Math.max(1, Math.round((img.width || max) * r));
           c.height = Math.max(1, Math.round((img.height || max) * r));
           const ctx = c.getContext('2d');
+          if (!ctx) throw new Error('canvas مش شغال');
           ctx.fillStyle = '#fff';
           ctx.fillRect(0, 0, c.width, c.height);
           ctx.drawImage(img, 0, 0, c.width, c.height);
           let q = 0.8;
           let out = c.toDataURL('image/jpeg', q);
-          /* لو لسه كبيرة، نقلل الجودة شوية لحد ما تبقى معقولة */
           let guard = 0;
           while (out.length > 700000 && guard < 5) { q -= 0.12; out = c.toDataURL('image/jpeg', Math.max(0.4, q)); guard++; }
-          if (!out || out.length < 100) { admDbg('٣) التصغير فشل'); resolve({ ok: false, error: 'مش قادر أجهّز الصورة' }); return; }
+          if (!out || out.length < 100) throw new Error('الناتج فاضي');
           admDbg('٣) اتصغرت لـ' + c.width + '×' + c.height + ' · ' + Math.round(out.length / 1024) + 'KB');
           resolve({ ok: true, dataUrl: out, w: c.width, h: c.height });
         } catch (e) {
-          resolve({ ok: false, error: 'المتصفح مش قادر يقرا الصورة دي' });
+          asOriginal('التصغير فشل (' + String((e && e.message) || e).slice(0, 60) + ')');
         }
       };
-      img.onerror = () => { admDbg('٢) المتصفح مش قادر يفك الصورة (HEIC؟) — ' + (file && file.type)); resolve({ ok: false, error: 'الصورة دي مش مدعومة — جرّب صورة JPG أو PNG' }); };
-      img.src = rd.result;
+      img.onerror = () => {
+        if (settled) return; settled = true; clearTimeout(timer);
+        asOriginal('المتصفح مش قادر يفتح نوع الصورة ده (' + (file.type || 'غير معروف') + ')');
+      };
+      try { img.src = String(rd.result || ''); } catch (e) { if (!settled) { settled = true; clearTimeout(timer); asOriginal('مش قادر أفتح الصورة'); } }
     };
-    rd.onerror = () => resolve({ ok: false, error: 'مش قادر أقرا الملف' });
-    try { rd.readAsDataURL(file); } catch (e) { resolve({ ok: false, error: 'مش قادر أقرا الملف' }); }
+    try { rd.readAsDataURL(file); } catch (e) { asOriginal('مش قادر أقرأ الملف'); }
   });
 }
 
@@ -463,6 +493,7 @@ function admProducts() {
   const nameOf = (id) => (typeof CATEGORIES !== 'undefined' ? ((CATEGORIES.find((c) => c.id === id) || {}).name || id) : id);
   return `
     ${admHead('المنتجات والأسعار')}
+    <div id="imgDbg" class="ad-sub" style="display:none;font-family:monospace;font-size:10.5px;color:#8a6a1e;background:#FFF8EC;border:1px dashed #E0C890;border-radius:8px;padding:6px;margin-bottom:8px;white-space:pre-wrap"></div>
     <p class="hint" style="margin-bottom:12px">كل قسم لوحده. تعدّل الاسم والسعر والإتاحة، وتضيف صنف جديد جوّه القسم — والتغيير بيوصل لتطبيق العميل من السيرفر.</p>
     ${order.map((cat) => {
       const list = all.filter((p) => p.cat === cat);
@@ -898,7 +929,7 @@ function renderAdminApp() {
     const nameEl = $('#npImgName');
     const prev = $('#npImgPreview');
     if (!f) { if (nameEl) nameEl.textContent = 'مفيش صورة مختارة'; if (prev) prev.style.display = 'none'; if (npClear) npClear.style.display = 'none'; return; }
-    if (nameEl) nameEl.textContent = 'الصورة اتظبطت: ' + f.name;
+    if (nameEl) nameEl.textContent = 'الصورة اتاختارت: ' + f.name + ' · ' + Math.round(f.size / 1024) + 'KB';
     const url = URL.createObjectURL(f);
     if (prev) { prev.src = url; prev.style.display = 'block'; }
     if (npClear) npClear.style.display = 'inline-block';
