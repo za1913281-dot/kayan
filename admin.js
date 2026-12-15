@@ -5,6 +5,7 @@
    فأول ما المفاتيح تيجي بيتغيّر مكان التخزين بس (شوف supabase/PLAN.md).
    ============================================================ */
 
+const ADM_SHOP_NAME = 'الإدارة';
 const ADM_DRIVERS_KEY = 'kh_drivers';
 const ADM_THREAD_PREFIX = 'kh_support:';
 
@@ -20,7 +21,7 @@ function admDriversList() { return admRead(ADM_DRIVERS_KEY, []); }
 /* العملاء بيتجمعوا من الأوردرات (كل تليفون = عميل) */
 function admCustList() {
   const map = {};
-  (typeof orders !== 'undefined' ? orders : []).forEach((o) => {
+  admOrdersSource().forEach((o) => {
     const key = String(o.phone || '').trim();
     if (!key) return;
     if (!map[key]) map[key] = { phone: key, name: o.name || '', count: 0, total: 0, last: 0, address: o.address || '', codes: [] };
@@ -141,7 +142,7 @@ function admEmpty(title, sub) {
 
 /* ---------- الشاشات ---------- */
 function admHome() {
-  const pend = (typeof orders !== 'undefined' ? orders : []).filter((o) => o.status === 'new').length;
+  const pend = admOrdersSource().filter((o) => o.status === 'new').length;
   const custs = admCustList().length;
   const threads = admThreads().filter((t) => t.unread > 0).length;
   return `
@@ -151,6 +152,7 @@ function admHome() {
       <div class="ad-stat"><b>${ar(custs)}</b><span>عميل</span></div>
       <div class="ad-stat"><b>${ar(threads)}</b><span>رسالة جديدة</span></div>
     </div>
+    <div class="ad-note" id="admShopSummary"><b>توصيل الإدارة:</b> ${admShopCountText()}</div>
     <div class="ad-grid">
       ${ADM_TILES.map((t) => `
         <button class="ad-tile" data-adm-go="${t.id}">
@@ -244,6 +246,22 @@ function admOrdersSource() {
   return (typeof orders !== 'undefined' ? orders : []);
 }
 
+function admIsShop(o) {
+  return !o.driverId && o.driverName === ADM_SHOP_NAME;
+}
+function admShopCountText() {
+  const list = admOrdersSource().filter(admIsShop);
+  return ar(list.filter((o) => o.status === 'delivered').length) + ' أوردر سلّمته الإدارة · ' + ar(list.filter((o) => o.status === 'accepted').length) + ' مع الإدارة دلوقتي';
+}
+async function admSetShopDelivery(orderId, delivered) {
+  const filter = delivered ? '&status=eq.accepted&driver_name=eq.' + encodeURIComponent(ADM_SHOP_NAME) : '&status=in.(new,accepted)';
+  const rows = await supaAuthCall('/rest/v1/orders?id=eq.' + encodeURIComponent(orderId) + '&driver_id=is.null' + filter + '&select=id,status,driver_id,driver_name', {
+    method: 'PATCH', headers: { Prefer: 'return=representation' },
+    body: delivered ? { status: 'delivered', delivered_at: new Date().toISOString() }
+      : { status: 'accepted', driver_name: ADM_SHOP_NAME, assigned_at: new Date().toISOString() }
+  });
+  return Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+}
 function admOrders() {
   const list = admOrdersSource();
   return `
@@ -258,13 +276,14 @@ function admOrders() {
         <div class="ad-sub">${esc(o.name)} · <span dir="ltr">${esc(o.phone)}</span></div>
         <div class="ad-sub">${esc(o.address)}</div>
         <div class="ad-sub">${(o.items || []).map((i) => esc(i.name) + ' ×' + ar(i.qty)).join(' · ')}</div>
-        ${o.driverName ? `<div class="ad-sub"><b>المندوب: ${esc(o.driverName)}</b></div>` : ''}
+        ${admIsShop(o) ? `<div class="ad-sub"><b>${o.status === 'delivered' ? 'اتسلّم عن طريق الإدارة' : 'التوصيل على الإدارة'}</b></div>` : (o.driverName ? `<div class="ad-sub"><b>المندوب: ${esc(o.driverName)}</b></div>` : '')}
         <div class="ad-actions">
           ${o.status === 'new' ? `<button class="mini ok" data-adm-act="accept" data-id="${esc(o.id)}">اقبل</button><button class="mini bad" data-adm-act="reject" data-id="${esc(o.id)}">ارفض</button>` : ''}
-          ${o.status === 'accepted' ? `<button class="mini blue" data-adm-act="deliver" data-id="${esc(o.id)}">اتسلّم</button>` : ''}
+          ${o.status === 'accepted' ? `<button class="mini blue" data-adm-act="deliver" data-id="${esc(o.id)}">${admIsShop(o) ? 'تم التوصيل من الإدارة' : 'اتسلّم'}</button>` : ''}
           <button class="mini ghost" data-adm-chat="${esc(o.phone)}">كلّمه</button>
           ${o.status !== 'delivered' && o.status !== 'rejected' ? `<select class="input ad-in" data-adm-assign="${esc(o.id)}" style="padding:5px 7px;font-size:11.5px">
-            <option value="">إسناد مندوب…</option>
+            <option value="" disabled>إسناد التوصيل…</option>
+            <option value="admin" ${admIsShop(o) ? 'selected' : ''} ${o.remote && !o.driverId && ['new', 'accepted'].includes(o.status) ? '' : 'disabled'}>الإدارة</option>
             ${admDriversForAssign().filter((d) => d.active !== false).map((d) => `<option value="${esc(d.id)}" ${o.driverId === d.id ? 'selected' : ''}>${esc(d.name || d.phone)} — ${d.busy ? 'شايل أوردر (' + ar(d.n) + ')' : 'فاضي'}</option>`).join('')}
           </select>` : ''}
         </div>
@@ -581,7 +600,7 @@ function admCustomersScreen() {
 
 function admCustomer(phone) {
   const c = admCustList().find((x) => x.phone === phone);
-  const hisOrders = (typeof orders !== 'undefined' ? orders : []).filter((o) => o.phone === phone);
+  const hisOrders = admOrdersSource().filter((o) => String(o.phone || '').trim() === phone);
   return `
     ${admHead(c ? (c.name || phone) : phone, 'customers')}
     ${c ? `<div class="ad-stats">
@@ -604,6 +623,10 @@ function admDriversScreen() {
   return `
     ${admHead('المناديب')}
     <button class="btn" id="admAddDriver" style="width:100%;margin-bottom:12px">+ إضافة مندوب</button>
+    <div class="ad-card" id="admShopRow">
+      <div class="ad-row1"><b>الإدارة</b><span class="chip">توصيل من المحل</span></div>
+      <div class="ad-sub">${admShopCountText()}</div>
+    </div>
     ${list.length ? list.map((d) => {
       const st = admDriverStats(d.id);
       const rs = admDrvRemoteStats(d.id);
@@ -829,7 +852,7 @@ function admUnlockedNow() {
   return false;
 }
 
-const ADM_BUILD = '2026-12-15';
+const ADM_BUILD = '2026-12-15 · 42';
 
 function admLoginForm() {
   const s = (typeof supaSession === 'function') ? supaSession() : null;
@@ -910,7 +933,11 @@ function renderAdminApp() {
     const remote = (admRemoteOrders || []).find((x) => x.id === b.dataset.id);
     const local = orders.find((x) => x.id === b.dataset.id);
     if (remote && typeof supaSetOrderStatus === 'function') {
-      const ok = await supaSetOrderStatus(remote.id, next);
+      b.disabled = true;
+      const ok = next === 'delivered' && admIsShop(remote)
+        ? await admSetShopDelivery(remote.id, true)
+        : await supaSetOrderStatus(remote.id, next);
+      b.disabled = false;
       if (!ok) { toast('مش قادر أحدّث الأوردر'); return; }
       remote.status = next;
       renderAdminApp();
@@ -1070,6 +1097,18 @@ function renderAdminApp() {
   $$('#page-admin [data-adm-assign]').forEach((sel) => sel.addEventListener('change', async () => {
     const id = sel.dataset.admAssign;
     const remote = (admRemoteOrders || []).find((x) => x.id === id);
+    if (sel.value === 'admin') {
+      if (!remote) { toast('محتاج اتصال بالسيرفر عشان تسند الأوردر للإدارة'); renderAdminApp(); return; }
+      sel.disabled = true;
+      const res = await admSetShopDelivery(id, false);
+      if (!res) { toast('مش قادر أسند الأوردر للإدارة'); renderAdminApp(); return; }
+      remote.driverId = res.driver_id;
+      remote.driverName = res.driver_name;
+      remote.status = res.status;
+      renderAdminApp();
+      toast('الأوردر اتسند للإدارة');
+      return;
+    }
     if (remote && typeof supaAssignOrder === 'function' && sel.value) {
       sel.disabled = true;
       const res = await supaAssignOrder(id, sel.value);
