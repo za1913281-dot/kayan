@@ -131,7 +131,8 @@ function admHead(title, backTo) {
     </button>
     <div class="ad-title">${esc(title)}</div>
     <div class="ad-badge">إدارة</div>
-  </div>`;
+  </div>
+  <div class="ad-sub" style="text-align:left;margin:-6px 0 8px;font-size:10px;opacity:.6">نسخة اللوحة ${ADM_BUILD}</div>`;
 }
 
 function admEmpty(title, sub) {
