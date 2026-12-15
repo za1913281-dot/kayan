@@ -173,6 +173,7 @@ const BOT_W = {
   complaint: ['شكوي', 'زفت', 'بارد', 'بارده', 'وحش', 'مش عاجب', 'غلط', 'ناقص', 'مش مظبوط', 'تعويض', 'مضايق'],
   review: ['تقييم', 'نجوم', 'راي', 'اقيم', 'تعليق'],
   howto: ['ازاي اطلب', 'اطلب ازاي', 'طريقه الطلب', 'اعمل اوردر', 'احط اوردر', 'عايز اطلب', 'عاوز اطلب', 'هطلب'],
+  bigOrder: ['كميه كبيره', 'كميات كبيره', 'طلب كبير', 'طلبات كبيره', 'حفله', 'حفلات', 'مناسبه', 'عزومه', 'عزيمه', 'فرح', 'سبوع', 'بوفيه', '٢٠ طبق', 'مية طبق', 'للمطعم', 'شركه'],
   offers: ['عرض', 'عروض', 'خصم', 'خصومات', 'كومبو', 'باقه', 'باقات', 'اوفر'],
   ingredients: ['مكونات', 'فيه ايه', 'جواه ايه', 'بيتعمل ازاي', 'لحمه', 'فراخ', 'حار', 'شطه', 'حلال', 'بدون'],
   branch: ['فرع', 'فروع', 'فرع تاني', 'فرع جديد']
@@ -381,7 +382,7 @@ function botAnswer(input) {
     if (sc.status > 0 || khHit) { return botStatusReply(null, 'KH-' + codeNum); }
   }
 
-  const otherTop = Math.max(sc.status, sc.delTime, sc.delFee, sc.delMin, sc.delArea, sc.pay, sc.hours, sc.address, sc.contact, sc.menu, sc.price, sc.popular, sc.cheap, sc.cancel, sc.complaint, sc.review, sc.howto, sc.offers, sc.ingredients, sc.branch) + (prod ? 2 : 0) + (cat ? 1 : 0);
+  const otherTop = Math.max(sc.status, sc.delTime, sc.delFee, sc.delMin, sc.delArea, sc.pay, sc.hours, sc.address, sc.contact, sc.menu, sc.price, sc.popular, sc.cheap, sc.cancel, sc.complaint, sc.review, sc.howto, sc.offers, sc.ingredients, sc.branch, (sc.bigOrder || 0)) + (prod ? 2 : 0) + (cat ? 1 : 0);
 
   if (sc.greet > 0 && otherTop === 0) {
     return { text: 'وعليكم السلام 👋 أهلًا بيك في ' + BRAND.name + '. اسألني عن المنيو والأسعار، التوصيل، المواعيد، أو حالة أوردرك.', chips: BOT_CHIPS_BASE };
@@ -444,6 +445,13 @@ function botAnswer(input) {
     };
   }
 
+  if (sc.bigOrder > 0) {
+    remember({ topic: 'bigorder' });
+    return {
+      text: 'الطلبات الكبيرة والمناسبات بنجهزها بالاتفاق: كلّمنا على ' + (BRAND.phone || '01005703783') + ' قبلها بيوم على الأقل وقولنا الكمية والميعاد، ونظبطها معاك. مفيش رسوم زيادة معلنة على الطلبات الكبيرة، وحساب التوصيل بيتفق عليه حسب المكان.',
+      chips: ['أطلب إزاي؟', 'مواعيدكم إيه؟']
+    };
+  }
   if (sc.howto > 0) { remember({ topic: 'howto' }); return botHowToReply(); }
 
   /* سؤال قصير — نكمّل على آخر موضوع */
