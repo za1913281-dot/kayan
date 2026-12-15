@@ -34,7 +34,7 @@ async function supaCall(path, opts) {
 
 /* ---------- المنتجات ---------- */
 async function supaFetchProducts() {
-  const rows = await supaCall('/rest/v1/products?select=name,category,detail,price,available,popular,sort_order&order=sort_order');
+  const rows = await supaCall('/rest/v1/products?select=id,name,category,detail,price,available,popular,sort_order&order=sort_order');
   if (!Array.isArray(rows) || !rows.length) return null;
   return rows;
 }
