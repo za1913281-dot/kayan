@@ -323,6 +323,7 @@ async function admCreateProduct() {
     imageUrl = res.dataUrl;
   }
   if (typeof supaAuthCall !== 'function') { toast('محتاج تدخل الأول'); return; }
+  admDbg('٤) بيرفع على السيرفر…' + (imageUrl ? (' · الصورة ' + Math.round(imageUrl.length / 1024) + 'KB') : ' · من غير صورة'));
   let rows = null, errStatus = 0, errText = '';
   try {
     const sess = (typeof supaSession === 'function') ? supaSession() : null;
@@ -344,6 +345,7 @@ async function admCreateProduct() {
       : ('فشل الحفظ' + (errStatus ? ' (' + errStatus + ')' : '') + (errText ? ': ' + errText : '')));
     return;
   }
+  admDbg('٥) اتحفظ على السيرفر ✓');
   admNewFor = null;
   await admLoadProductsRemote();
   if (typeof supaSyncProducts === 'function') supaSyncProducts();
@@ -351,16 +353,27 @@ async function admCreateProduct() {
   toast('الصنف اتضاف ووصل للسيرفر');
 }
 
+function admDbg(msg) {
+  try {
+    const el = document.getElementById('imgDbg');
+    if (!el) return;
+    el.style.display = 'block';
+    el.textContent = String(msg);
+  } catch (e) {}
+}
+
 function admImageDataUrl(file) {
   /* صور الموبايل بتيجي ٣–٦ ميجا وأحيانًا HEIC. بنصغّرها في المتصفح قبل الرفع،
      ولو فشلت بنقول للمستخدم سبب واضح بدل ما نكمل من غير صورة. */
   return new Promise((resolve) => {
+    admDbg('١) اختيار: ' + (file ? (file.name + ' · ' + Math.round(file.size / 1024) + 'KB · ' + (file.type || 'نوع غير معروف')) : 'مفيش ملف'));
     if (!file) { resolve({ ok: false, error: 'مفيش صورة مختارة' }); return; }
     if (file.size > 25 * 1024 * 1024) { resolve({ ok: false, error: 'الصورة كبيرة أوي (أكتر من ٢٥ ميجا)' }); return; }
     const rd = new FileReader();
     rd.onload = () => {
       const img = new Image();
       img.onload = () => {
+        admDbg('٢) الصورة اتقرأت: ' + img.width + '×' + img.height);
         try {
           const max = 1000;
           const r = Math.min(max / (img.width || max), max / (img.height || max), 1);
@@ -376,13 +389,14 @@ function admImageDataUrl(file) {
           /* لو لسه كبيرة، نقلل الجودة شوية لحد ما تبقى معقولة */
           let guard = 0;
           while (out.length > 700000 && guard < 5) { q -= 0.12; out = c.toDataURL('image/jpeg', Math.max(0.4, q)); guard++; }
-          if (!out || out.length < 100) { resolve({ ok: false, error: 'مش قادر أجهّز الصورة' }); return; }
+          if (!out || out.length < 100) { admDbg('٣) التصغير فشل'); resolve({ ok: false, error: 'مش قادر أجهّز الصورة' }); return; }
+          admDbg('٣) اتصغرت لـ' + c.width + '×' + c.height + ' · ' + Math.round(out.length / 1024) + 'KB');
           resolve({ ok: true, dataUrl: out, w: c.width, h: c.height });
         } catch (e) {
           resolve({ ok: false, error: 'المتصفح مش قادر يقرا الصورة دي' });
         }
       };
-      img.onerror = () => resolve({ ok: false, error: 'الصورة دي مش مدعومة — جرّب صورة JPG أو PNG' });
+      img.onerror = () => { admDbg('٢) المتصفح مش قادر يفك الصورة (HEIC؟) — ' + (file && file.type)); resolve({ ok: false, error: 'الصورة دي مش مدعومة — جرّب صورة JPG أو PNG' }); };
       img.src = rd.result;
     };
     rd.onerror = () => resolve({ ok: false, error: 'مش قادر أقرا الملف' });
@@ -482,6 +496,7 @@ function admNewProductForm(cat) {
       <label class="mini ghost" for="npImg" style="display:inline-block">صورة (اختياري)</label>
       <input id="npImg" type="file" accept="image/*" style="display:none" />
       <div id="npImgName" class="ad-sub">مفيش صورة مختارة</div>
+      <div id="imgDbg" class="ad-sub" style="display:none;font-family:monospace;font-size:10.5px;color:#8a6a1e;background:#FFF8EC;border:1px dashed #E0C890;border-radius:8px;padding:6px;margin-top:6px;white-space:pre-wrap"></div>
       <img id="npImgPreview" alt="" style="display:none;width:76px;height:76px;object-fit:cover;border-radius:10px;margin-top:6px;border:1px solid #e9ddc9" />
     </div>
     <div class="ad-actions">
