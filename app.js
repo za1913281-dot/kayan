@@ -98,7 +98,7 @@ const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ar = (v) => String(v == null ? '' : v).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
-const money = (n) => ar(Number(n || 0)) + ' ' + BRAND.currency;
+const money = (n) => ar(Math.round(Number(n) || 0)) + ' ' + BRAND.currency;
 
 function toast(msg) {
   $('#toastText').textContent = msg;
