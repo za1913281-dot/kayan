@@ -117,7 +117,8 @@ const backBtn = (label) => `<button class="backbtn" data-go="home">
 /* تقييمات المنتجات من السيرفر: {productId: {avg, count}} — دي الأصل، والمحلي بديل بس */
 let srvRatings = {};
 function ratingOf(productId) {
-  const srv = srvRatings[productId];
+  const raw = String(productId || '').replace(/^rd/, '');
+  const srv = srvRatings[productId] || srvRatings[raw];
   if (srv && srv.count) return { avg: srv.avg, count: srv.count };
   const rs = reviews.filter((r) => r.productId === productId);
   if (!rs.length) return { avg: 0, count: 0 };
