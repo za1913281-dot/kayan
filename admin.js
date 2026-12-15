@@ -768,10 +768,13 @@ function admUnlockedNow() {
   return false;
 }
 
+const ADM_BUILD = '2026-12-15';
+
 function admLoginForm() {
   const s = (typeof supaSession === 'function') ? supaSession() : null;
   return `
     <div class="ad-top"><div class="ad-title">لوحة الإدارة</div><div class="ad-badge">إدارة</div></div>
+    <div class="ad-sub" style="text-align:left;margin:-8px 0 10px;font-size:10px;opacity:.65">نسخة اللوحة ${ADM_BUILD}</div>
     ${s ? '' : `<div class="ad-login"><p class="hint" style="margin:14px 0">ادخل بإيميل وباسورد حساب المحل.</p>
     <div class="ad-form">
       <div class="field"><input class="input" id="admEmail" placeholder="الإيميل" inputmode="email" dir="ltr" autocomplete="username" /></div>
