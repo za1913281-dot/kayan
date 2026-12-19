@@ -332,3 +332,25 @@ async function supaSendNotif(audience, body, phone, driverId, label) {
   });
   return r !== null;
 }
+
+/* ===== حذف/أرشفة المناديب والعملاء ===== */
+async function supaArchiveDriver(driverId) {
+  const r = await supaAuthCall('/rest/v1/rpc/admin_archive_driver', { method: 'POST', body: { p_driver: driverId } });
+  return r && r.ok ? r : null;
+}
+async function supaDeleteDriver(driverId) {
+  const r = await supaAuthCall('/rest/v1/rpc/admin_delete_driver', { method: 'POST', body: { p_driver: driverId } });
+  return r || null;
+}
+async function supaArchivedCustomers() {
+  const rows = await supaAuthCall('/rest/v1/archived_customers?select=phone,name,orders_count&order=archived_at.desc&limit=1000');
+  return Array.isArray(rows) ? rows : null;
+}
+async function supaArchiveCustomer(phone, name, count) {
+  const r = await supaAuthCall('/rest/v1/archived_customers', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: { phone: String(phone || '').trim(), name: name || null, orders_count: Number(count) || 0 }
+  });
+  return r === null ? null : r;
+}

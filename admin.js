@@ -33,7 +33,9 @@ function admCustList() {
     const t = Number(o.createdAt || 0);
     if (t >= c.last) { c.last = t; if (o.address) c.address = o.address; }
   });
-  return Object.keys(map).map((k) => map[k]).sort((a, b) => b.last - a.last);
+  return Object.keys(map).map((k) => map[k])
+    .filter((c) => !admArchivedCust[c.phone])
+    .sort((a, b) => b.last - a.last);
 }
 
 /* الشات: خيط لكل رقم تليفون */
@@ -465,6 +467,31 @@ async function admDeleteProduct(id) {
   toast('الصنف اتحذف');
 }
 
+/* نافذة تأكيد بالاسم — عشان محدش يحذف بالغلط */
+function admConfirm(opts) {
+  const old = document.getElementById('admConfirmWrap');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'admConfirmWrap';
+  wrap.setAttribute('dir', 'rtl');
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(23,19,15,.55);display:flex;align-items:center;justify-content:center;padding:18px';
+  wrap.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:18px;font-family:Tahoma,system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.28)">'
+    + '<div style="font-size:15px;font-weight:800;color:#17130f;margin-bottom:8px">' + esc(opts.title || 'تأكيد') + '</div>'
+    + '<div style="font-size:13px;color:#5C4636;line-height:1.9;margin-bottom:16px">' + opts.body + '</div>'
+    + '<div style="display:flex;gap:8px">'
+    + '<button type="button" id="admConfirmOk" style="flex:1;background:#B02A2A;color:#fff;font-weight:800;border:0;border-radius:11px;padding:12px;font-family:inherit;font-size:14px">' + esc(opts.ok || 'تأكيد') + '</button>'
+    + '<button type="button" id="admConfirmCancel" style="flex:1;background:#fff;color:#17130f;font-weight:800;border:1.5px solid #EDE1CD;border-radius:11px;padding:12px;font-family:inherit;font-size:14px">إلغاء</button>'
+    + '</div></div>';
+  document.body.appendChild(wrap);
+  document.getElementById('admConfirmCancel').onclick = function () { wrap.remove(); };
+  document.getElementById('admConfirmOk').onclick = async function () {
+    const btn = document.getElementById('admConfirmOk');
+    if (btn) { btn.disabled = true; btn.textContent = 'بيبعت…'; }
+    wrap.remove();
+    try { await opts.onOk(); } catch (e) { toast('حصلت مشكلة — جرّب تاني'); }
+  };
+}
+
 function admDbg(msg) {
   try {
     const el = document.getElementById('imgDbg');
@@ -664,11 +691,16 @@ function admCustomersScreen() {
   return `
     ${admHead('العملاء')}
     ${list.length ? list.map((c) => `
-      <button class="ad-card ad-click" data-adm-cust="${esc(c.phone)}">
-        <div class="ad-row1"><b>${esc(c.name || 'عميل')}</b><b style="margin-inline-start:auto">${money(c.total)}</b></div>
-        <div class="ad-sub" dir="ltr" style="text-align:start">${esc(c.phone)}</div>
-        <div class="ad-sub">${ar(c.count)} أوردر · آخر أوردر ${esc(admTime(c.last))}</div>
-      </button>`).join('') : admEmpty('مفيش عملاء لسه', 'أي عميل يعمل أوردر من التطبيق بيتسجل هنا بتليفونه.')}`;
+      <div class="ad-card" style="padding:0">
+        <button class="ad-click" data-adm-cust="${esc(c.phone)}" style="padding:12px">
+          <div class="ad-row1"><b>${esc(c.name || 'عميل')}</b><b style="margin-inline-start:auto">${money(c.total)}</b></div>
+          <div class="ad-sub" dir="ltr" style="text-align:start">${esc(c.phone)}</div>
+          <div class="ad-sub">${ar(c.count)} أوردر · آخر أوردر ${esc(admTime(c.last))}</div>
+        </button>
+        <div class="ad-actions" style="padding:0 12px 11px">
+          <button type="button" class="mini bad" data-adm-delcust="${esc(c.phone)}" data-adm-delcustname="${esc(c.name || '')}" data-adm-delcustn="${c.count}">حذف العميل</button>
+        </div>
+      </div>`).join('') : admEmpty('مفيش عملاء لسه', 'أي عميل يعمل أوردر من التطبيق بيتسجل هنا بتليفونه.')}`;
 }
 
 function admCustomer(phone) {
@@ -683,7 +715,8 @@ function admCustomer(phone) {
     </div>` : ''}
     <div class="ad-sub" dir="ltr" style="text-align:start;margin:10px 0">${esc(phone)}</div>
     ${c && c.address ? `<div class="ad-sub" style="margin-bottom:10px">${esc(c.address)}</div>` : ''}
-    <button class="btn ghost sm" data-adm-chat="${esc(phone)}" style="width:100%;margin-bottom:12px">افتح الشات معاه</button>
+    <button class="btn ghost sm" data-adm-chat="${esc(phone)}" style="width:100%;margin-bottom:10px">افتح الشات معاه</button>
+    <button class="btn sm" data-adm-delcust="${esc(phone)}" data-adm-delcustname="${esc((c && c.name) || '')}" data-adm-delcustn="${c ? c.count : 0}" style="width:100%;margin-bottom:12px;background:#FDECEC;color:#B02A2A;border:1.5px solid #F6D2D2;box-shadow:none">حذف العميل من السيستم</button>
     ${hisOrders.map((o) => `
       <div class="ad-card">
         <div class="ad-row1"><b>${esc(o.code)}</b><span class="chip ${admSt(o.status).cls}">${admSt(o.status).label}</span><b style="margin-inline-start:auto">${money(o.total)}</b></div>
@@ -722,6 +755,7 @@ function admDriversScreen() {
         </button>
         <div class="ad-actions">
           <button class="mini ${d.active === false ? 'ok' : 'bad'}" data-adm-susp="${esc(d.id)}">${d.active === false ? 'تنشيط' : 'إيقاف'}</button>
+          <button type="button" class="mini bad" data-adm-deldrv="${esc(d.id)}" data-adm-deldrvname="${esc(d.name || '')}">حذف</button>
           <span class="ad-sub">${ar(deliveredN)} أوردر مسلّم · ${ar(activeN)} معاه دلوقتي</span>
         </div>
       </div>`;
@@ -871,6 +905,8 @@ function admThreadView(phone) {
 let admRemoteOrders = null;
 let admOrdersRevision = 0;
 let admRemoteDrivers = null;
+/* العملاء المؤرشفين (تليفون → 1) — بيتملوا من السيرفر */
+let admArchivedCust = {};
 let admNotifs = null;
 let admDrvStats = {};
 let admNotifAud = 'drivers';
@@ -918,6 +954,14 @@ async function admLoadRemote() {
     pairs.forEach(([id, st]) => { if (st) map[id] = st; });
     admDrvStats = map;
   }
+  if (typeof supaArchivedCustomers === 'function') {
+    const ac = await supaArchivedCustomers();
+    if (Array.isArray(ac)) {
+      const map = {};
+      ac.forEach((x) => { if (x && x.phone) map[String(x.phone)] = 1; });
+      admArchivedCust = map;
+    }
+  }
   if (typeof admLoadProductsRemote === 'function') await admLoadProductsRemote();
   if (route === 'admin') renderAdminApp();
 }
@@ -928,7 +972,7 @@ function admUnlockedNow() {
   return false;
 }
 
-const ADM_BUILD = '2026-12-20 · 47';
+const ADM_BUILD = '2026-12-20 · 48';
 
 function admLoginForm() {
   const s = (typeof supaSession === 'function') ? supaSession() : null;
@@ -991,7 +1035,7 @@ function renderAdminApp() {
     if (admScreen === 'home') admThread = null;
     renderAdminApp();
     /* شاشة الأوردرات والمناديب بتقرا من السيرفر كل مرة عشان الحالة متبقى قديمة */
-    if ((admScreen === 'orders' || admScreen === 'drivers') && typeof supaSession === 'function' && supaSession()) {
+    if ((admScreen === 'orders' || admScreen === 'drivers' || admScreen === 'customers') && typeof supaSession === 'function' && supaSession()) {
       admLoadRemote().catch(() => {});
     }
   }));
@@ -1183,6 +1227,61 @@ function renderAdminApp() {
     if (!admWrite(ADM_DRIVERS_KEY, list)) { toast('تعذّر الحفظ'); return; }
     renderAdminApp();
     toast(d.active ? 'المندوب رجع نشط' : 'حساب المندوب اتوقف');
+  }));
+  $$('#page-admin [data-adm-deldrv]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.admDeldrv;
+    const nm = b.dataset.admDeldrvname || 'المندوب';
+    const cnt = (admOrdersSource() || []).filter((o) => String(o.driverId || '') === String(id)).length;
+    admConfirm({
+      title: 'تأكيد حذف المندوب',
+      body: 'هل ترغب في تأكيد حذف «' + esc(nm) + '»؟' + (cnt
+        ? '<br><b style="color:#B8860B">عنده ' + ar(cnt) + ' أوردر — هيتأرشف ومش هيتمسح</b><br>أوردراته هتفضل في التقارير والحسابات.'
+        : '<br><b style="color:#B02A2A">مفيش عنده أوردرات — هيتحذف نهائي</b><br>حساب الدخول بتاعه هيتشال كمان، ومش هينفع يتعمل مندوب جديد بنفس الإيميل.'),
+      ok: 'تأكيد',
+      onOk: async () => {
+        const refresh = async () => { admRemoteDrivers = null; await admLoadRemote(); renderAdminApp(); };
+        if (cnt) {
+          const r = await supaArchiveDriver(id);
+          if (!r) { toast('مش قادر أرشف المندوب — جرّب تاني'); return; }
+          await refresh();
+          toast('المندوب اتأرشف — أوردراته فضلت في التقارير');
+          return;
+        }
+        const r = await supaDeleteDriver(id);
+        if (!r || !r.ok) {
+          if (r && r.error === 'has_orders') {
+            const a2 = await supaArchiveDriver(id);
+            await refresh();
+            toast(a2 ? 'عنده أوردرات — اتعمل أرشفة بدل الحذف' : 'مش قادر أرشف المندوب');
+            return;
+          }
+          toast('مش قادر أحذف المندوب — جرّب تاني');
+          return;
+        }
+        await refresh();
+        toast('حساب المندوب اتحذف نهائي');
+      }
+    });
+  }));
+  $$('#page-admin [data-adm-delcust]').forEach((b) => b.addEventListener('click', () => {
+    const phone = b.dataset.admDelcust;
+    const nm = b.dataset.admDelcustname || phone;
+    const cnt = Number(b.dataset.admDelcustn || 0);
+    admConfirm({
+      title: 'تأكيد حذف العميل',
+      body: 'هل ترغب في تأكيد حذف «' + esc(nm) + '»؟<br>' + (cnt
+        ? '<b style="color:#B8860B">عنده ' + ar(cnt) + ' أوردر — هيتأرشف ومش هيتمسح</b><br>أوردراته هتفضل في التقارير والحسابات، وهيتشال من قايمة العملاء.'
+        : '<b style="color:#B02A2A">هيتشال من قايمة العملاء نهائي</b>'),
+      ok: 'تأكيد',
+      onOk: async () => {
+        const r = await supaArchiveCustomer(phone, nm, cnt);
+        if (!r) { toast('مش قادر أرشف العميل — جرّب تاني'); return; }
+        admArchivedCust[phone] = 1;
+        admScreen = 'customers';
+        renderAdminApp();
+        toast('العميل اتأرشف — أوردراته فضلت في التقارير');
+      }
+    });
   }));
   $$('#page-admin [data-adm-assign]').forEach((sel) => sel.addEventListener('change', async () => {
     const id = sel.dataset.admAssign;
