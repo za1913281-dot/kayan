@@ -162,10 +162,14 @@ const AVAIL_KEY = 'kh_avail';
 function availMap() { try { const v = localStorage.getItem(AVAIL_KEY); return v ? JSON.parse(v) : {}; } catch (e) { return {}; } }
 function prodAvailable(id) {
   try {
+    const list = (typeof products !== 'undefined' && Array.isArray(products)) ? products : read(K.products, DEFAULT_PRODUCTS);
+    const p = list.find((x) => x.id === id);
+    /* الصنف اللي جاي من السيرفر: كلمة السيرفر هي الأصل في الإتاحة.
+       الخريطة المحلية بقت للحالات القديمة اللي لسه معهاش remoteId بس،
+       عشان تغيير من اللوحة مايفضلش محبوس على جهاز واحد. */
+    if (p && p.remoteId) return p.available !== false;
     const m = availMap();
     if (Object.prototype.hasOwnProperty.call(m, id)) return m[id] !== false;
-    const list = read(K.products, DEFAULT_PRODUCTS);
-    const p = list.find((x) => x.id === id);
     return !(p && p.available === false);
   } catch (e) { return true; }
 }

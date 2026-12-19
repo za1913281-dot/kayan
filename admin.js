@@ -557,8 +557,13 @@ let admProductsRemote = null;
 let admNewFor = null;
 
 async function admLoadProductsRemote() {
-  if (typeof supaCall !== 'function') return null;
-  const rows = await supaCall('/rest/v1/products?select=id,category,name,detail,price,image_url,available,sort_order&order=sort_order');
+  const sel = '/rest/v1/products?select=id,category,name,detail,price,image_url,available,sort_order&order=sort_order';
+  let rows = null;
+  /* اللوحة بتقرا بجلسة الأدمن الأول (بتشوف كل حاجة)، وبعدها القراءة العامة كخطة بديلة */
+  if (typeof supaSession === 'function' && supaSession() && typeof supaAuthCall === 'function') {
+    rows = await supaAuthCall(sel);
+  }
+  if (!Array.isArray(rows) && typeof supaCall === 'function') rows = await supaCall(sel);
   if (Array.isArray(rows)) admProductsRemote = rows;
   return admProductsRemote;
 }
@@ -1133,6 +1138,14 @@ function renderAdminApp() {
       row.available = next;
       if (typeof setProductAvailable === 'function') setProductAvailable(id, next);
       if (!next && typeof cart !== 'undefined' && cart && cart[id]) { delete cart[id]; write(K.cart, cart); renderCartBar(); }
+      /* نحدّث كاش تطبيق العميل على نفس الجهاز فورًا بدل ما يستنى المزامنة */
+      try {
+        if (typeof products !== 'undefined' && Array.isArray(products)) {
+          const lp = products.find((x) => String(x.remoteId || x.id) === String(id));
+          if (lp) { lp.available = next; write(K.products, products); }
+          if (typeof renderCartBar === 'function') renderCartBar();
+        }
+      } catch (e) {}
       await admLoadProductsRemote();
       renderAdminApp();
       toast(next ? 'الصنف رجع متاح' : 'الصنف بقى مش متاح — اتحدّث على السيرفر');

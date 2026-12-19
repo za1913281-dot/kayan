@@ -1,0 +1,9 @@
+{
+  "build": "2026-12-20a",
+  "apps": {
+    "customer": { "version": "1.0.1", "file": "kayan-customer-v1.0.1.apk" },
+    "admin":    { "version": "1.0.1", "file": "kayan-admin.apk" },
+    "driver":   { "version": "1.0.1", "file": "kayan-driver.apk" }
+  },
+  "notes": "نسخة المحتوى بتتحدث لوحدها. رقم النسخة ده بيتغيّر لما ينزل ملف APK جديد."
+}

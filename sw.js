@@ -2,8 +2,8 @@
    مهم: ملفات التطبيق نفسها (app.html/app.js/admin.js/supa.js/chatbot.js) بتتجاب من الشبكة الأول
    والكاش بديل بس لو مفيش نت — عشان أي تحديث يوصل فورًا ومايفضلش الجهاز على بيلد قديم.
 */
-const VERSION = 'kayan-shop-v17';
-const BUILD = '2026-12-19b';
+const VERSION = 'kayan-shop-v18';
+const BUILD = '2026-12-20a';
 const SHELL = ['./app.html', './manifest.webmanifest', './icon.svg', './chatbot.js', './admin.js', './supa.js', './app.js', './update.js'];
 const SHELL_PATHS = new Set(SHELL.map((p) => new URL(p, self.location).pathname));
 
@@ -53,6 +53,11 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
 
   const isShellFile = SHELL_PATHS.has(url.pathname);
+  /* version.json لازم يتجاب من الشبكة دايمًا — لو اتكاش التطبيق مش هيشوف التحديث */
+  if (url.pathname.endsWith('/version.json')) {
+    e.respondWith(fetch(req, { cache: 'no-store' }).catch(() => new Response('{}', { headers: { 'Content-Type': 'application/json' } })));
+    return;
+  }
   if (isShellFile || (req.mode === 'navigate' && url.pathname.endsWith('/app.html'))) {
     e.respondWith(netFirst(req, url.pathname.endsWith('/app.html') ? './app.html' : url.pathname));
     return;
