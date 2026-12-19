@@ -456,7 +456,9 @@ async function admDeleteProduct(id) {
     if (typeof supaSyncProducts === 'function') supaSyncProducts();
   }
   if (typeof products !== 'undefined' && Array.isArray(products)) {
-    products = products.filter((x) => x.id !== id);
+    /* بنشيل الصنف من الكاش المحلي بالـid وبالـremoteId كمان — الصنف اللي أصله من
+       المنيو المدفون في app.js معاه id محلي مختلف ونفس الـremoteId */
+    products = products.filter((x) => x.id !== id && String(x.remoteId || '') !== String(id));
     write(K.products, products);
   }
   renderAdminApp();

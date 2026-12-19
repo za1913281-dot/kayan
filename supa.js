@@ -73,15 +73,33 @@ function supaMergeProducts(rows) {
     if (r.detail !== undefined && String(local.desc || '') !== String(r.detail || '')) { local.desc = r.detail || ''; changed++; }
     if (r.category && local.cat !== r.category) { local.cat = r.category; changed++; }
   });
-  /* الأصناف اللي اتشالت من اللوحة تتشال من كاش العميل كمان
-     (بنشيل بس اللي معروف إنه جاي من السيرفر — اللي معاه remoteId) */
+  /* السيرفر هو الأصل في المنيو: أي صنف مش موجود في الداتابيز بيتشال من العميل.
+     - صنف معاه remoteId ومش موجود في السيرفر → اتحذف من اللوحة (أو اتغيّر اسمه)
+     - صنف من غير remoteId واسمه مش في السيرفر → صنف من المنيو القديم المدفون في
+       app.js واتحذف من اللوحة؛ ده كان بيفضل ظاهر للأبد لأن مفيش remoteId يشاور عليه
+     - وفي الآخر بنشيل التكرار: صنف اتغيّر اسمه على السيرفر بيوصل نسختين بنفس
+       الـremoteId، فبنخلّي نسخة السيرفر الجديدة بس */
   if (rows.length) {
     const ids = {};
-    rows.forEach((r) => { if (r.id) ids[String(r.id)] = 1; });
+    const names = {};
+    rows.forEach((r) => {
+      if (r.id) ids[String(r.id)] = 1;
+      if (r.name) names[String(r.name).trim()] = 1;
+    });
     const before = products.length;
     for (let i = products.length - 1; i >= 0; i--) {
       const p = products[i];
-      if (p && p.remoteId && !ids[String(p.remoteId)]) { products.splice(i, 1); changed++; }
+      if (!p) { products.splice(i, 1); changed++; continue; }
+      const rid = p.remoteId ? String(p.remoteId) : '';
+      const known = rid ? !!ids[rid] : !!names[String(p.name).trim()];
+      if (!known) { products.splice(i, 1); changed++; }
+    }
+    const seen = {};
+    for (let i = products.length - 1; i >= 0; i--) {
+      const p = products[i];
+      const rid = (p && p.remoteId) ? String(p.remoteId) : '';
+      if (!rid) continue;
+      if (seen[rid]) { products.splice(i, 1); changed++; } else { seen[rid] = 1; }
     }
     if (products.length !== before) changed++;
   }
