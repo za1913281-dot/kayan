@@ -572,7 +572,9 @@ function admProdRows() {
   if (admProductsRemote && admProductsRemote.length) {
     return admProductsRemote.map((r) => ({
       id: r.id, cat: r.category, name: r.name, price: Number(r.price),
-      img: r.image_url || '', detail: r.detail || '', available: r.available !== false, remote: true
+      /* لو الصنف على السيرفر من غير صورة، نعرض صورته المدفونة في المنيو بدل مربع فاضي */
+      img: r.image_url || ((typeof DEFAULT_PRODUCTS !== 'undefined' ? (DEFAULT_PRODUCTS.find((x) => String(x.name).trim() === String(r.name).trim()) || {}).img : '') || ''),
+      detail: r.detail || '', available: r.available !== false, remote: true
     }));
   }
   return admProductsFresh().map((p) => ({ id: p.id, cat: p.cat, name: p.name, price: Number(p.price), img: p.img, detail: p.desc || '', available: prodAvailable(p.id), remote: false }));
@@ -926,7 +928,7 @@ function admUnlockedNow() {
   return false;
 }
 
-const ADM_BUILD = '2026-12-15 · 46';
+const ADM_BUILD = '2026-12-20 · 47';
 
 function admLoginForm() {
   const s = (typeof supaSession === 'function') ? supaSession() : null;
