@@ -1,21 +1,45 @@
 /* خدمة التطبيق — تفتح من غير نت، وتخلي التطبيق يتثبت على الشاشة الرئيسية.
    مهم: ملفات التطبيق نفسها (app.html/app.js/admin.js/supa.js/chatbot.js) بتتجاب من الشبكة الأول
-   والكاش بديل بس لو مفيش نت — عشان أي تحديث يوصل فورًا ومايفضلش الجهاز على بيلد قديم. */
-const VERSION = 'kayan-shop-v14';
-const BUILD = '2026-12-19';
-const SHELL = ['./app.html', './manifest.webmanifest', './icon.svg', './chatbot.js', './admin.js', './supa.js', './app.js'];
+   والكاش بديل بس لو مفيش نت — عشان أي تحديث يوصل فورًا ومايفضلش الجهاز على بيلد قديم.
+   وكمان: أول ما نسخة جديدة تمسك السيطرة، أي صفحة مفتوحة على بيلد قديم بتتعملها إعادة تحميل
+   مرة واحدة — لأن الصفحة القديمة ممكن يكون فيها قفل reload من جلسة قديمة ومش هتحدّث نفسها. */
+const VERSION = 'kayan-shop-v15';
+const BUILD = '2026-12-19b';
+const SHELL = ['./app.html', './manifest.webmanifest', './icon.svg', './chatbot.js', './admin.js', './supa.js', './app.js', './update.js'];
 const SHELL_PATHS = new Set(SHELL.map((p) => new URL(p, self.location).pathname));
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
+/* نسأل كل صفحة مفتوحة: إنت على أنهي بيلد؟
+   اللي يرد بالبيلد الحالي → سليم، مايلمسوش. اللي يرد ببيلد تاني أو ميردّش خالص
+   (كود قديم مفيهوش الرد ده) → بنعمله reload عشان ياخد النسخة الجديدة. */
+function clientBuild(c) {
+  return new Promise((res) => {
+    const ch = new MessageChannel();
+    const t = setTimeout(() => res(null), 800);
+    ch.port1.onmessage = (m) => {
+      clearTimeout(t);
+      res((m.data && m.data.type === 'BUILD' && typeof m.data.build === 'string') ? m.data.build : null);
+    };
+    try { c.postMessage({ type: 'BUILD?' }, [ch.port2]); } catch (err) { clearTimeout(t); res(null); }
+  });
+}
+
 self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)));
+    await self.clients.claim();
+    let wins = [];
+    try { wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); } catch (err) {}
+    for (const c of wins) {
+      const b = await clientBuild(c);
+      if (b === BUILD) continue;
+      try { await c.navigate(c.url); } catch (err) {}
+    }
+  })());
 });
 
 function netFirst(req, key) {
