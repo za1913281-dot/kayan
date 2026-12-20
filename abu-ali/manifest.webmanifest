@@ -1,5 +1,5 @@
 {
-  "id": "./app.html",
+  "id": "./shop",
   "name": "مشويات أبو علي",
   "short_name": "أبو علي",
   "description": "منيو مشويات أبو علي — ديرمواس. الأسعار تجريبية للعرض.",
@@ -44,5 +44,6 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "version": "2026-12-20-aa7"
 }

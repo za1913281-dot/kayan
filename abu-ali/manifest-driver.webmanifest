@@ -1,5 +1,5 @@
 {
-  "id": "./driver.html",
+  "id": "./driver",
   "name": "مندوب مشويات أبو علي",
   "short_name": "مندوب أبو علي",
   "description": "تطبيق مندوب مشويات أبو علي",
@@ -38,5 +38,6 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "version": "2026-12-20-aa7"
 }
