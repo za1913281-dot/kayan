@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>مشويات أبو علي · تطبيق المندوب</title>
+<meta name="theme-color" content="#17130f" />
+<link rel="manifest" href="manifest-driver.webmanifest" />
+<link rel="icon" href="icon.svg" />
+<style>
+  :root{--bg:#faf3e6;--card:#fff;--ink:#17130f;--muted:#7b6f63;--gold:#c9932b;--line:#e9ddc9;--ok:#1f7a4d;--bad:#b3261e;--blue:#1e5aa8}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,system-ui,sans-serif;padding-bottom:76px}
+  .top{background:var(--ink);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+  .top b{font-size:17px}
+  .top .sub{font-size:11.5px;color:#c9bdad;margin-top:2px}
+  .top .sp{flex:1}
+  .top button{background:transparent;border:1px solid #3a332b;color:#e9ddc9;border-radius:10px;padding:6px 10px;font-size:12px}
+  .wrap{padding:14px;max-width:560px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .row1{display:flex;align-items:center;gap:8px;font-size:13px}
+  .row1 b.code{font-size:14px}
+  .row1 .sp{flex:1}
+  .chip{font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);background:#f6efdf}
+  .chip.assigned{background:#e8f0fb;border-color:#c7d9f3;color:#1e5aa8}
+  .chip.queued{background:#fdf3e0;border-color:#f0dfb8;color:#8a6a1e}
+  .chip.delivered{background:#e7f5ec;border-color:#c6e5d3;color:var(--ok)}
+  .sub{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.7}
+  .sub b{color:var(--ink)}
+  .acts{display:flex;gap:8px;margin-top:12px}
+  .btn{border:0;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:700;background:var(--ink);color:#fff;width:100%}
+  .btn.ok{background:var(--ok)}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:600}
+  .btn:disabled{opacity:.55}
+  .h{font-size:15px;font-weight:800;margin:18px 4px 8px}
+  .field{margin-bottom:10px}
+  .input{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;font-size:14px;background:#fff;font-family:inherit}
+  .input:focus{outline:2px solid #efd9a8;border-color:#e0c890}
+  .hint{font-size:12px;color:var(--muted);line-height:1.7;margin:8px 2px}
+  .err{background:#fdecea;border:1px solid #f6c9c4;color:#8c1d18;border-radius:12px;padding:11px 12px;font-size:13px;margin-bottom:10px;display:none}
+  .err.on{display:block}
+  .tabbar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:8px 6px calc(8px + env(safe-area-inset-bottom))}
+  .tabbar button{position:relative;flex:1;background:none;border:0;font-family:inherit;font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px}
+  .tabbar button.on{color:var(--ink);font-weight:800}
+  .tabbar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .me{display:flex;gap:12px;align-items:center}
+  .ava{width:64px;height:64px;border-radius:50%;background:#f0e4cc;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;flex:0 0 auto}
+  .ava img{width:100%;height:100%;object-fit:cover}
+  .ava .cam{position:absolute;bottom:-2px;left:-2px;background:var(--ink);color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:12px;border:2px solid #fff}
+  .stat{display:flex;gap:8px;margin-top:10px}
+  .stat div{flex:1;background:#f8f2e6;border:1px solid var(--line);border-radius:12px;padding:9px;text-align:center}
+  .stat b{display:block;font-size:16px}
+  .stat span{font-size:11px;color:var(--muted)}
+  .cmt{border-top:1px dashed var(--line);padding-top:9px;margin-top:9px;font-size:12.5px;color:#4a423a}
+  .stars{color:#d9a520;letter-spacing:2px}
+  .muted{color:var(--muted)}
+  .center{text-align:center}
+  .hide{display:none!important}
+  .nb{position:absolute;top:2px;right:22px;background:#b3261e;color:#fff;border-radius:99px;font-size:9px;min-width:14px;height:14px;line-height:14px;text-align:center;padding:0 3px;font-weight:700}
+  .copy{border:1px solid var(--line);background:#f8f2e6;color:#5b5046;border-radius:8px;padding:2px 8px;font-size:11px;font-family:inherit;margin-inline-start:6px}
+
+  @media (min-width:768px){
+    .wrap{max-width:560px;padding:24px 14px}
+    #login .card{max-width:420px;margin-inline:auto}
+    #login .h{text-align:center}
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div><b>مشويات أبو علي · المندوب</b><div class="sub" id="topSub">توصيل أوردرات المحل</div></div>
+  <button id="btnOut" class="hide">خروج</button>
+  <div class="sp"></div>
+</div>
+
+<div class="wrap">
+  <div class="err" id="err"></div>
+
+  <section id="login">
+    <div class="card">
+      <div class="h" style="margin-top:2px">دخول المندوب</div>
+      <div class="hint">ادخل بالإيميل والباسورد اللي الأدمن عملك بيهم. مفيش تسجيل جديد من هنا.</div>
+      <div id="emailBox">
+        <div class="field"><input class="input" id="lgEmail" placeholder="الإيميل" inputmode="email" dir="ltr" autocomplete="username" /></div>
+      </div>
+      <div id="phoneBox" class="hide">
+        <div class="field"><input class="input" id="lgPhone" placeholder="رقم التليفون" inputmode="tel" dir="ltr" autocomplete="tel" /></div>
+      </div>
+      <div class="field"><input class="input" id="lgPass" placeholder="الباسورد" type="password" dir="ltr" autocomplete="current-password" /></div>
+      <button class="btn" id="lgBtn">دخول</button>
+      <div class="hint center" style="margin-top:12px"><a href="#" id="lgToggle" style="color:var(--blue)">الدخول بالرقم بدل الإيميل</a></div>
+    </div>
+  </section>
+
+  <section id="app" class="hide">
+    <div id="viewOrders"></div>
+    <div id="viewMe" class="hide"></div>
+    <div id="viewNotifs" class="hide"></div>
+  </section>
+
+<footer style="max-width:560px;margin:22px auto 6px;padding:16px 14px 4px;text-align:center;color:#7b6f63;font-size:11.5px;line-height:1.9;border-top:1px solid #e9ddc9">
+  <div>جميع الحقوق محفوظة لدى المالك: <b style="color:#17130f">أبو كيان</b></div>
+  <div dir="ltr">01005703783</div>
+</footer>
+</div>
+
+<div class="tabbar hide" id="tabs">
+  <button id="tabOrders" class="on">
+    <svg viewBox="0 0 24 24"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="19" r="1.6"/><circle cx="18" cy="19" r="1.6"/></svg>
+    أوردراتي
+  </button>
+  <button id="tabNotifs">
+    <svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 0-5 5v3l-2 4h14l-2-4V8a5 5 0 0 0-5-5z"/><path d="M10 18a2 2 0 0 0 4 0"/></svg>
+    إشعارات<span id="nBadge" class="nb"></span>
+  </button>
+  <button id="tabMe">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.6 4-5.2 7.5-5.2S18.3 16.4 19.5 20"/></svg>
+    حسابي
+  </button>
+</div>
+
+<input type="file" id="photoPick" accept="image/*" class="hide" />
+
+<script>
+const SUPA = { url: 'https://kteetupidxozbazmqege.supabase.co', key: 'sb_publishable_TU31Sn929dZGE9YfhmnURQ_TOo_C8jK' };
+const SESSION_KEY = 'aal_driver_session';
+const PHOTO_KEY = 'aal_driver_photo';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ar = (n) => Number(n || 0).toLocaleString('ar-EG');
+const money = (n) => ar(Math.round(Number(n || 0))) + ' ج';
+
+let session = null, me = null, orders = [], stats = null, view = 'orders', loginMode = 'email';
+
+function toast(msg) { const e = $('#err'); e.textContent = msg; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 3200); }
+function readSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } }
+function saveSession(s) { try { s ? localStorage.setItem(SESSION_KEY, JSON.stringify(s)) : localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+
+async function call(path, opts) {
+  const o = Object.assign({}, opts || {});
+  o.headers = Object.assign({ apikey: SUPA.key, 'Content-Type': 'application/json' }, o.headers || {});
+  if (String(path).indexOf('/rest/v1') === 0) { o.headers['Accept-Profile'] = 'abuali'; o.headers['Content-Profile'] = 'abuali'; }
+  if (session && session.access_token) o.headers.Authorization = 'Bearer ' + session.access_token;
+  if (o.body && typeof o.body !== 'string') o.body = JSON.stringify(o.body);
+  const res = await fetch(SUPA.url + path, o);
+  const txt = await res.text();
+  let data = null;
+  try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+  if (!res.ok) return { __err: (data && (data.message || data.error_description || data.msg)) || ('HTTP ' + res.status) };
+  return data === null ? {} : data;
+}
+
+async function signIn(email, password) {
+  const r = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } });
+  if (r.__err || !r.access_token) return null;
+  return { access_token: r.access_token, refresh_token: r.refresh_token, email: (r.user && r.user.email) || email, uid: r.user && r.user.id };
+}
+
+async function loadMe() {
+  const r = await call('/rest/v1/rpc/driver_me', { method: 'POST', body: {} });
+  if (r.__err || !r || !r.ok) return null;
+  return r;
+}
+
+async function loadOrders() {
+  const r = await call('/rest/v1/rpc/driver_my_orders', { method: 'POST', body: {} });
+  return Array.isArray(r) ? r : [];
+}
+
+async function loadStats(driverId) {
+  const r = await call('/rest/v1/rpc/driver_stats', { method: 'POST', body: { p_driver: driverId } });
+  return r && !r.__err ? r : { avg: 0, count: 0, comments: [] };
+}
+
+function stars(n) { const k = Math.round(Number(n) || 0); return '★'.repeat(k) + '☆'.repeat(5 - k); }
+function ratingLine(s) { if (!s || !s.count) return 'لسه مفيش تقييم'; return stars(s.avg) + ' ' + Number(s.avg).toFixed(1) + ' (' + ar(s.count) + ' تقييم)'; }
+
+function orderCard(o, isActive) {
+  const st = o.status === 'queued' ? { l: 'في الطابور', c: 'queued' } : { l: 'معاك دلوقتي', c: 'assigned' };
+  const items = (o.items || []).map((i) => esc(i.name) + ' ×' + ar(i.qty)).join(' · ');
+  return `
+  <div class="card">
+    <div class="row1"><b class="code">${esc(o.code)}</b><span class="chip ${st.c}">${st.l}</span><span class="sp"></span><b>${money(o.total)}</b></div>
+    <div class="sub"><b>${esc(o.customer_name)}</b> <button class="copy" data-copy="${esc(o.customer_name)}">نسخ الاسم</button></div>
+    <div class="sub"><a href="tel:${esc(o.phone)}" dir="ltr" style="color:var(--blue);font-weight:700">${esc(o.phone)}</a> <button class="copy" data-copy="${esc(o.phone)}">نسخ الرقم</button></div>
+    <div class="sub">${esc(o.address)} <button class="copy" data-copy="${esc(o.address)}">نسخ العنوان</button></div>
+    <div class="sub">${items}</div>
+    ${o.note ? `<div class="sub">ملاحظة: ${esc(o.note)}</div>` : ''}
+    ${isActive ? `<div class="acts"><button class="btn ok" data-deliver="${esc(o.id)}">تم التوصيل</button></div>` : `<div class="sub muted">مش هيتفتح غير بعد ما تخلّص اللي معاك.</div>`}
+  </div>`;
+}
+
+function renderOrders() {
+  const active = orders.filter((o) => o.status !== 'queued');
+  const queue = orders.filter((o) => o.status === 'queued');
+  const html = `
+    <div class="h">الأوردر اللي معاك</div>
+    ${active.length ? orderCard(active[0], true) : `<div class="card center muted">مفيش أوردر معاك دلوقتي.<br>الأدمن هو اللي بيسند الأوردرات.</div>`}
+    ${queue.length ? `<div class="h">في الطابور (${ar(queue.length)})</div>` + queue.map((o) => orderCard(o, false)).join('') : ''}`;
+  $('#viewOrders').innerHTML = html;
+  document.querySelectorAll('[data-deliver]').forEach((b) => b.addEventListener('click', () => deliver(b)));
+  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.copy)));
+}
+
+async function copyText(txt) {
+  const t = String(txt || '');
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(t); }
+    else {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    toast('اتنسخ: ' + t.slice(0, 24));
+  } catch (e) { toast('مش قادر أنسخ، اختار الرقم بإيدك'); }
+}
+
+async function deliver(btn) {
+  btn.disabled = true; btn.textContent = 'بيسجّل…';
+  const r = await call('/rest/v1/rpc/driver_deliver_my', { method: 'POST', body: { p_order: btn.dataset.deliver } });
+  if (r.__err || !r || !r.ok) { btn.disabled = false; btn.textContent = 'تم التوصيل'; toast('مش قادر أسجّل التوصيل، جرّب تاني'); return; }
+  toast('تم التوصيل ✓');
+  await refresh();
+}
+
+let notifs = [];
+const NOTIF_SEEN_KEY = 'aal_driver_notif_seen';
+
+async function loadNotifs() {
+  const r = await call('/rest/v1/notifications?audience=eq.drivers&select=id,body,created_at&order=created_at.desc&limit=50');
+  notifs = Array.isArray(r) ? r : [];
+  renderNotifBadge();
+  if (view === 'notifs') renderNotifs();
+}
+
+function unreadNotifs() {
+  const seen = Number(localStorage.getItem(NOTIF_SEEN_KEY) || 0);
+  return notifs.filter(function (n) { return (Date.parse(n.created_at) || 0) > seen; }).length;
+}
+
+function renderNotifBadge() {
+  const b = $('#nBadge');
+  const n = unreadNotifs();
+  b.textContent = n ? (n > 9 ? '٩+' : ar(n)) : '';
+  b.style.display = n ? 'block' : 'none';
+}
+
+function renderNotifs() {
+  const seen = Number(localStorage.getItem(NOTIF_SEEN_KEY) || 0);
+  $('#viewNotifs').innerHTML = '<div class="h">الإشعارات</div>' + (notifs.length ? notifs.map(function (n) {
+    const ts = Date.parse(n.created_at) || 0;
+    const d = new Date(ts);
+    const when = isNaN(d) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const fresh = ts > seen;
+    return '<div class="card"><div class="sub" style="margin-top:0">' + esc(when) + (fresh ? ' · جديد' : '') + '</div><div style="font-size:14px;margin-top:6px;line-height:1.8">' + esc(n.body) + '</div></div>';
+  }).join('') : '<div class="card center muted">مفيش إشعارات لسه.</div>');
+  if (notifs.length) localStorage.setItem(NOTIF_SEEN_KEY, String(Date.now()));
+  renderNotifBadge();
+}
+
+function renderMe() {
+  const photo = localStorage.getItem(PHOTO_KEY);
+  $('#viewMe').innerHTML = `
+    <div class="card">
+      <div class="me">
+        <div class="ava" id="avaBox">${photo ? `<img src="${esc(photo)}" alt="" />` : `<span class="muted" style="font-size:24px">${esc((me.name || '؟').slice(0, 1))}</span>`}<span class="cam">📷</span></div>
+        <div>
+          <div style="font-size:16px;font-weight:800">${esc(me.name)}</div>
+          <div class="sub" style="margin-top:2px" dir="ltr">${esc(me.phone || '')}</div>
+          <div class="sub" style="margin-top:0" dir="ltr">${esc(me.email || '')}</div>
+        </div>
+      </div>
+      <div class="stat">
+        <div><b>${ar(me.delivered)}</b><span>أوردر اتسلّم</span></div>
+        <div><b>${stats && stats.count ? Number(stats.avg).toFixed(1) : '—'}</b><span>متوسط التقييم</span></div>
+        <div><b>${ar((stats && stats.count) || 0)}</b><span>تقييم</span></div>
+      </div>
+      <div class="sub" style="margin-top:10px"><span class="stars">${ratingLine(stats)}</span></div>
+      <div class="hint">الاسم والتليفون والإيميل بيتعدّلوا من الإدارة بس. الصورة هي الحاجة الوحيدة اللي تقدر تغيّرها.</div>
+    </div>
+    ${stats && stats.comments && stats.comments.length ? `<div class="h">تقييمات العملاء</div><div class="card">${stats.comments.map((c) => `<div class="cmt"><span class="stars">${stars(c.stars)}</span><div>${esc(c.comment || '')}</div></div>`).join('')}</div>` : ''}`;
+  $('#avaBox').addEventListener('click', () => $('#photoPick').click());
+}
+
+async function refresh() {
+  const fresh = await loadMe();
+  if (fresh) me = fresh;
+  orders = await loadOrders();
+  stats = await loadStats(me.id);
+  await loadNotifs();
+  renderOrders();
+  renderMe();
+  $('#topSub').textContent = me.suspended ? 'حسابك موقوف' : (me.active_orders > 0 ? 'معاك أوردر شغّال' : 'جاهز للتوصيل');
+}
+
+function showApp(on) {
+  $('#login').classList.toggle('hide', on);
+  $('#app').classList.toggle('hide', !on);
+  $('#tabs').classList.toggle('hide', !on);
+  $('#btnOut').classList.toggle('hide', !on);
+}
+
+async function start() {
+  session = readSession();
+  if (!session || !session.access_token) { showApp(false); return; }
+  me = await loadMe();
+  if (!me) { saveSession(null); session = null; showApp(false); return; }
+  if (me.suspended) {
+    saveSession(null); session = null; showApp(false);
+    toast('حسابك موقوف من الإدارة');
+    return;
+  }
+  showApp(true);
+  await refresh();
+}
+
+async function doLogin() {
+  const btn = $('#lgBtn');
+  const pass = $('#lgPass').value;
+  let email = '';
+  if (loginMode === 'phone') {
+    const phone = $('#lgPhone').value.trim();
+    if (!phone) { toast('اكتب رقم التليفون'); return; }
+    btn.disabled = true; btn.textContent = 'بيدوّر…';
+    const found = await call('/rest/v1/rpc/driver_email_by_phone', { method: 'POST', body: { p_phone: phone } });
+    btn.disabled = false; btn.textContent = 'دخول';
+    if (found.__err || !found) { toast('الرقم ده مش مسجل عندنا'); return; }
+    email = found;
+  } else {
+    email = $('#lgEmail').value.trim();
+  }
+  if (!email || !pass) { toast('اكتب الإيميل والباسورد'); return; }
+  btn.disabled = true; btn.textContent = 'بيدخل…';
+  const s = await signIn(email, pass);
+  btn.disabled = false; btn.textContent = 'دخول';
+  if (!s) { toast('الإيميل أو الباسورد غلط'); return; }
+  session = s; saveSession(s);
+  me = await loadMe();
+  if (!me) { saveSession(null); session = null; toast('الحساب ده مش مندوب في المحل'); return; }
+  if (me.suspended) {
+    saveSession(null); session = null;
+    toast('حسابك موقوف من الإدارة');
+    return;
+  }
+  showApp(true);
+  await refresh();
+}
+
+$('#lgBtn').addEventListener('click', doLogin);
+$('#lgPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+$('#lgToggle').addEventListener('click', (e) => {
+  e.preventDefault();
+  loginMode = loginMode === 'email' ? 'phone' : 'email';
+  $('#emailBox').classList.toggle('hide', loginMode === 'phone');
+  $('#phoneBox').classList.toggle('hide', loginMode === 'email');
+  $('#lgToggle').textContent = loginMode === 'phone' ? 'الدخول بالإيميل بدل الرقم' : 'الدخول بالرقم بدل الإيميل';
+});
+$('#btnOut').addEventListener('click', () => { saveSession(null); session = null; me = null; orders = []; showApp(false); $('#lgPass').value = ''; });
+$('#tabOrders').addEventListener('click', () => {
+  view = 'orders';
+  $('#viewOrders').classList.remove('hide'); $('#viewMe').classList.add('hide'); $('#viewNotifs').classList.add('hide');
+  $('#tabOrders').classList.add('on'); $('#tabMe').classList.remove('on'); $('#tabNotifs').classList.remove('on');
+});
+$('#tabMe').addEventListener('click', () => {
+  view = 'me';
+  $('#viewMe').classList.remove('hide'); $('#viewOrders').classList.add('hide'); $('#viewNotifs').classList.add('hide');
+  $('#tabMe').classList.add('on'); $('#tabOrders').classList.remove('on'); $('#tabNotifs').classList.remove('on');
+});
+$('#tabNotifs').addEventListener('click', () => {
+  view = 'notifs';
+  $('#viewNotifs').classList.remove('hide'); $('#viewOrders').classList.add('hide'); $('#viewMe').classList.add('hide');
+  $('#tabNotifs').classList.add('on'); $('#tabOrders').classList.remove('on'); $('#tabMe').classList.remove('on');
+  renderNotifs();
+});
+$('#photoPick').addEventListener('change', (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const s = 240;
+      const c = document.createElement('canvas');
+      const r = Math.min(s / img.width, s / img.height, 1);
+      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      try { localStorage.setItem(PHOTO_KEY, c.toDataURL('image/jpeg', 0.8)); renderMe(); }
+      catch (err) { toast('الصورة كبيرة، جرّب صورة تانية'); }
+    };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+});
+
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
+start();
+</script>
+<script>window.KAYAN_APP = 'driver';</script>
+<script src="update.js?v=2"></script>
+</body>
+</html>
