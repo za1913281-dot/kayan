@@ -1,0 +1,36 @@
+{
+  "id": "./admin-app.html",
+  "name": "لوحة الإدارة",
+  "short_name": "لوحة الإدارة",
+  "description": "لوحة إدارة مشويات أبو علي",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./app.html#/admin",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
+  "background_color": "#FBF4E7",
+  "theme_color": "#17130F",
+  "categories": [
+    "food",
+    "shopping"
+  ],
+  "icons": [
+    {
+      "src": "icon-admin.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-admin.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
