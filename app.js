@@ -597,6 +597,58 @@ async function syncOrderStatuses() {
   return changed;
 }
 
+/* ===== تتبع الطلب ===== */
+/* نفس مصدر بيانات «طلباتي» بالظبط: orders المحلي + syncOrderStatuses من السيرفر */
+const TRACK_STEPS = [
+  { label: 'المحل استلم الطلب', sub: 'بنأكد الطلب والعنوان قبل التحضير', ic: '<path d="M4 5.5h16v13H4z"/><path d="m4 8.5 8 5 8-5"/>' },
+  { label: 'جاري التحضير', sub: 'المطبخ بيجهّز أوردرك دلوقتي', ic: '<path d="M5 20h14"/><path d="M7.5 20v-5.5a4.5 4.5 0 0 1 9 0V20"/>' },
+  { label: 'في الطريق', sub: 'المندوب خد الطلب وبيروحلك', ic: '<path d="M2 6h11v10H2z"/><path d="M13 9h4l3 3v4h-7z"/><circle cx="6.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/>' },
+  { label: 'اتسلّم', sub: 'بالهنا والشفا', ic: '<path d="m4 12.5 5 5L20 6.5"/>' }
+];
+function orderStage(st) {
+  if (st === 'delivered') return 3;
+  if (st === 'picked' || st === 'assigned') return 2;
+  if (st === 'accepted') return 1;
+  return 0;
+}
+function activeOrder() {
+  return orders.find((o) => o.status !== 'delivered' && o.status !== 'cancelled' && o.status !== 'rejected') || null;
+}
+function renderTrack() {
+  const page = $('#page-track');
+  const o = activeOrder();
+  if (!o) {
+    page.innerHTML = `<h1>تتبع الطلب</h1>
+      <div class="empty">
+        <div>مفيش طلب شغال دلوقتي</div>
+        <p class="hint">أول ما تعمل أوردر، هتلاقي هنا كل مرحلة بيعدي بيها لحد ما يوصلك.</p>
+        <button class="btn ghost sm" data-go="orders" style="margin-top:14px">روح لطلباتي</button>
+      </div>`;
+    return;
+  }
+  const stage = orderStage(o.status);
+  const d = new Date(o.createdAt || Date.now());
+  const when = isNaN(d.getTime()) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+  const pieces = (o.items || []).reduce((n, it) => n + (Number(it.qty) || 1), 0);
+  page.innerHTML = `
+    <h1>تتبع الطلب</h1>
+    <div class="track-hero">
+      <div class="track-code">${esc(o.code || '')}</div>
+      <div class="track-when">${esc(when)}${o.driverName ? ' · المندوب: ' + esc(o.driverName) : ''}</div>
+      <div class="track-sum">
+        <span>${ar(pieces)} ${pieces >= 3 && pieces <= 10 ? 'أصناف' : 'صنف'}</span>
+        <span>إجمالي الطلب <b>${money(o.total)}</b></span>
+      </div>
+    </div>
+    <ol class="tl">${TRACK_STEPS.map((s, i) => `
+      <li class="${i < stage ? 'done' : ''}${i === stage ? ' now' : ''}">
+        <span class="tl-ic"><svg viewBox="0 0 24 24">${s.ic}</svg></span>
+        <div class="tl-t">${s.label}</div>
+        ${i === stage ? `<div class="tl-s">${s.sub}</div>` : (i < stage ? '<div class="tl-s">خلصت</div>' : '')}
+      </li>`).join('')}
+    </ol>`;
+}
+
 function renderNotifs() {
   const page = $('#page-notifs');
   const list = custNotifs || [];
@@ -1032,6 +1084,10 @@ function go(name) {
     setTimeout(renderNotifDot, 50);
     loadCustNotifs();
   }
+  if (name === 'track') {
+    renderTrack();
+    syncOrderStatuses().then((ch) => { if (ch) renderTrack(); }).catch(() => {});
+  }
   if (name === 'support') renderSupport();
   if (name === 'notifs') { renderNotifs(); loadCustNotifs(); }
   if (name === 'admin') renderAdmin();
@@ -1083,11 +1139,11 @@ function boot() {
   if (dv) dv.textContent = BRAND.delivery.time;
   renderCartBar();
   const h = (location.hash || '#/home').replace('#/', '');
-  go(['home', 'category', 'checkout', 'orders', 'account', 'support', 'notifs', 'admin'].includes(h) ? h : 'home');
+  go(['home', 'category', 'checkout', 'orders', 'track', 'account', 'support', 'notifs', 'admin'].includes(h) ? h : 'home');
 }
 window.addEventListener('hashchange', () => {
   const h = (location.hash || '#/home').replace('#/', '');
-  go(['home','category','checkout','orders','account','support','notifs','admin'].includes(h) ? h : 'home');
+  go(['home','category','checkout','orders','track','account','support','notifs','admin'].includes(h) ? h : 'home');
 });
 
 /* boot() بتتنادى في آخر الحزمة (src/boot.js) بعد ما كل الملفات تتحمّل */

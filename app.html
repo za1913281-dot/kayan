@@ -551,6 +551,26 @@ body.ad-mode .muted{color:var(--ink-45)}
   .cats{grid-template-columns:repeat(6,1fr)}
   .grid{grid-template-columns:repeat(3,1fr)}
 }
+/* ===== تتبع الطلب ===== */
+.track-hero{background:linear-gradient(160deg,var(--card-2),var(--card));border:1px solid var(--line-2);border-radius:18px;padding:14px 15px;margin-bottom:16px}
+.track-code{font-size:20px;font-weight:900;color:var(--gold-l);letter-spacing:.8px}
+.track-when{font-size:11.5px;color:var(--ink-45);margin-top:5px;line-height:1.6}
+.track-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px dashed var(--line-2);margin-top:12px;padding-top:11px;font-size:12.5px;color:var(--ink-70)}
+.track-sum b{color:var(--gold-l);font-weight:900;font-size:13px}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{position:relative;padding:0 38px 24px 0}
+.tl li:last-child{padding-bottom:0}
+.tl li:not(:last-child)::before{content:'';position:absolute;right:13px;top:30px;bottom:2px;width:2px;background:var(--line-2);border-radius:2px}
+.tl li.done:not(:last-child)::before{background:linear-gradient(var(--gold-d),var(--gold))}
+.tl .tl-ic{position:absolute;right:0;top:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--card-2);border:2px solid var(--line-2);color:var(--ink-45)}
+.tl .tl-ic svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tl li.done .tl-ic{border-color:var(--gold-d);color:var(--gold)}
+.tl li.now .tl-ic{background:var(--gold);border-color:var(--gold);color:#191203;box-shadow:0 0 0 5px rgba(212,175,55,.15)}
+.tl .tl-t{font-size:13.5px;font-weight:800;color:var(--ink-45);padding-top:4px}
+.tl li.done .tl-t{color:var(--ink-70)}
+.tl li.now .tl-t{color:var(--gold-l);font-size:14.5px}
+.tl .tl-s{font-size:11px;color:var(--ink-45);margin-top:4px;line-height:1.65}
+.tl li.now .tl-s{color:var(--ink-70)}
 </style>
 </head>
 <body>
@@ -623,6 +643,7 @@ body.ad-mode .muted{color:var(--ink-45)}
     <section class="page" id="page-category"></section>
     <section class="page" id="page-checkout"></section>
     <section class="page" id="page-orders"></section>
+    <section class="page" id="page-track"></section>
     <section class="page" id="page-account"></section>
     <section class="page" id="page-support"></section>
     <section class="page" id="page-notifs"></section>
@@ -651,10 +672,9 @@ body.ad-mode .muted{color:var(--ink-45)}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h12l1.4 3.6H4.6z"/><path d="M5.2 6.1V20a1.8 1.8 0 0 0 1.8 1.8h10A1.8 1.8 0 0 0 18.8 20V6.1"/><path d="M9 11.5h6"/><path d="M9 15.5h4"/></svg>
       <span>طلباتي</span>
     </button>
-    <button class="navbtn" data-go="notifs">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a5.5 5.5 0 0 0-5.5 5.5v3.2L5 15.5h14l-1.5-3.8V8.5A5.5 5.5 0 0 0 12 3z"/><path d="M9.8 18.5a2.2 2.2 0 0 0 4.4 0"/></svg>
-      <span>إشعارات</span>
-      <i class="dot" id="notifDot" hidden></i>
+    <button class="navbtn" data-go="track">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-6.2 6.5-11a6.5 6.5 0 1 0-13 0C5.5 14.8 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></svg>
+      <span>تتبع الطلب</span>
     </button>
     <button class="navbtn" data-go="support">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5a7.5 7.5 0 0 1 15 0"/><rect x="2.8" y="12" width="4" height="6.2" rx="1.6"/><rect x="17.2" y="12" width="4" height="6.2" rx="1.6"/><path d="M19.2 18.2v.6a2.6 2.6 0 0 1-2.6 2.6H13"/></svg>
@@ -675,7 +695,7 @@ body.ad-mode .muted{color:var(--ink-45)}
 <script>window.KAYAN_APP = (location.hash.indexOf('/admin') >= 0) ? 'admin' : 'customer';</script>
 <script src="admin.js?v=56"></script>
 <script src="supa.js?v=22"></script>
-<script src="app.js?v=46"></script>
+<script src="app.js?v=47"></script>
 <script src="chatbot.js?v=9"></script>
 <script src="update.js?v=4"></script>
 </body>
