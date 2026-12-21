@@ -70,6 +70,11 @@ function supaMergeProducts(rows) {
     if (local.available !== false && r.available === false) { local.available = false; changed++; }
     if (r.id && local.remoteId !== r.id) { local.remoteId = r.id; changed++; }
     if (r.image_url && local.img !== r.image_url) { local.img = r.image_url; changed++; }
+    else if (!r.image_url) {
+      /* مفيش صورة مخصصة على السيرفر → نرجع لصورة القسم الافتراضية */
+      const catObj = (typeof CATEGORIES !== 'undefined') ? CATEGORIES.find((c) => c.id === (r.category || local.cat)) : null;
+      if (catObj && catObj.img && local.img !== catObj.img) { local.img = catObj.img; changed++; }
+    }
     if (r.detail !== undefined && String(local.desc || '') !== String(r.detail || '')) { local.desc = r.detail || ''; changed++; }
     if (r.category && local.cat !== r.category) { local.cat = r.category; changed++; }
   });

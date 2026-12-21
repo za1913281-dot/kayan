@@ -260,12 +260,21 @@ function catCount(id) {
   return products.filter((p) => p.cat === id && prodAvailable(p.id)).length;
 }
 
+/* صورة القسم في الرئيسية: لو الأدمن رفع صورة للأصناف بنستخدمها، وإلا الصورة الافتراضية */
+function catImage(c) {
+  try {
+    const p = (typeof products !== 'undefined' && Array.isArray(products))
+      ? products.find((x) => x.cat === c.id && x.img) : null;
+    return (p && p.img) ? p.img : c.img;
+  } catch (e) { return c.img; }
+}
+
 function renderHome() {
   const grid = $('#productGrid');
   grid.className = 'cats';
   grid.innerHTML = CATEGORIES.map((c) => `
     <a class="cat" href="#/category" data-cat="${esc(c.id)}">
-      <img src="${c.img}" alt="${esc(c.name)}" loading="lazy" />
+      <img src="${catImage(c)}" alt="${esc(c.name)}" loading="lazy" />
       <div class="cat-shade"></div>
       <div class="cat-txt">
         <div class="cat-name">${esc(c.name)}</div>

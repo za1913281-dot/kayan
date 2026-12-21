@@ -628,6 +628,38 @@ function admProdRow(p) {
     </div>`;
 }
 
+/* صورة القسم: بتتحفظ على كل أصناف القسم في السيرفر (image_url)، فتظهر في صفحة القسم
+   وفي صورة القسم بالرئيسية، ولو اترجعت للأصلية بترجع صورة القسم الافتراضية */
+async function admSetCategoryImage(cat, dataUrl) {
+  const rows = admProdRows().filter((p) => p.cat === cat && p.remote);
+  if (!rows.length) { toast('مفيش أصناف على السيرفر في القسم ده'); return; }
+  if (typeof supaAuthCall !== 'function' || !supaSession()) { toast('محتاج تدخل بالإيميل والباسورد الأول'); return; }
+  let ok = 0, fail = 0;
+  for (const r of rows) {
+    const res = await supaAuthCall('/rest/v1/products?id=eq.' + encodeURIComponent(r.id), {
+      method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { image_url: dataUrl }
+    });
+    if (res === null) fail++; else ok++;
+  }
+  /* نحدّث نسخة الجهاز فورًا */
+  try {
+    if (typeof products !== 'undefined' && Array.isArray(products)) {
+      const catObj = (typeof CATEGORIES !== 'undefined') ? CATEGORIES.find((c) => c.id === cat) : null;
+      products.forEach((p) => {
+        if (p.cat !== cat) return;
+        if (dataUrl) p.img = dataUrl;
+        else if (catObj && catObj.img) p.img = catObj.img;
+      });
+      write(K.products, products);
+    }
+  } catch (e) {}
+  await admLoadProductsRemote();
+  if (typeof supaSyncProducts === 'function') supaSyncProducts();
+  renderAdminApp();
+  if (fail) toast('اتغيّرت ' + ar(ok) + ' صنف، و' + ar(fail) + ' مش وصلوا للسيرفر — جرّب تاني');
+  else toast(dataUrl ? 'صورة القسم اتغيّرت على ' + ar(ok) + ' صنف' : 'صورة القسم رجعت للأصلية');
+}
+
 function admProducts() {
   const all = admProdRows();
   const cats = (typeof CATEGORIES !== 'undefined' ? CATEGORIES : []).map((c) => c.id);
@@ -646,6 +678,9 @@ function admProducts() {
           <b style="font-size:14.5px">${esc(nameOf(cat))}</b>
           <span class="chip">${ar(list.length)} صنف</span>
           <span class="sp" style="flex:1"></span>
+          <button class="mini ghost" data-adm-catimgpick="${esc(cat)}">غيّر صورة القسم</button>
+          <button class="mini ghost" data-adm-catimgreset="${esc(cat)}" title="رجوع لصورة القسم الافتراضية">الأصلية</button>
+          <input id="catimg-${esc(cat)}" type="file" accept="image/*" data-adm-catimg="${esc(cat)}" style="position:absolute;opacity:0;width:1px;height:1px;overflow:hidden" tabindex="-1" aria-hidden="true" />
           <button class="mini ok" data-adm-newprod="${esc(cat)}">+ إضافة منتج</button>
         </div>
         ${admNewFor === cat ? admNewProductForm(cat) : ''}
@@ -1143,6 +1178,24 @@ function renderAdminApp() {
     inp.setAttribute('capture', 'environment');
     inp.value = '';
     inp.click();
+  }));
+  $$('#page-admin [data-adm-catimgpick]').forEach((b) => b.addEventListener('click', () => {
+    const inp = document.getElementById('catimg-' + b.dataset.admCatimgpick);
+    if (!inp) return;
+    inp.removeAttribute('capture');
+    inp.value = '';
+    inp.click();
+  }));
+  $$('#page-admin [data-adm-catimg]').forEach((inp) => inp.addEventListener('change', async () => {
+    const file = inp.files && inp.files[0];
+    if (!file) return;
+    const cat = inp.dataset.admCatimg;
+    const res = await admImageDataUrl(file);
+    if (!res || !res.ok) { toast((res && res.error) ? res.error : 'مش قادر أجهّز الصورة'); return; }
+    await admSetCategoryImage(cat, res.dataUrl);
+  }));
+  $$('#page-admin [data-adm-catimgreset]').forEach((b) => b.addEventListener('click', async () => {
+    await admSetCategoryImage(b.dataset.admCatimgreset, null);
   }));
   $$('#page-admin [data-adm-img]').forEach((inp) => inp.addEventListener('change', async () => {
     const file = inp.files && inp.files[0];
