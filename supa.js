@@ -127,6 +127,22 @@ async function supaSyncProducts() {
   return changed;
 }
 
+/* ---------- العملاء المسجلين ----------
+   العميل بيسجل اسمه وتليفونه في «حسابي» → بينزل صف في جدول customers،
+   ولو الجدول لسه مش موجود على السيرفر الدالة بترجع null والتطبيق بيكمّل عادي. */
+async function supaSaveCustomer(p) {
+  if (!p) return null;
+  const phone = String(p.phone || '').replace(/[^0-9]/g, '');
+  if (phone.length < 8) return null;
+  const row = { phone: phone, name: String(p.name || '').trim() || null, last_seen: new Date().toISOString() };
+  const r = await supaCall('/rest/v1/customers?on_conflict=phone', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: row
+  });
+  return r === null ? null : (r || true);
+}
+
 /* ---------- الأوردرات ---------- */
 async function supaPlaceOrder(order) {
   const rows = await supaCall('/rest/v1/rpc/place_order', {

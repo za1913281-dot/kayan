@@ -33,9 +33,19 @@ function admCustList() {
     const t = Number(o.createdAt || 0);
     if (t >= c.last) { c.last = t; if (o.address) c.address = o.address; }
   });
+  /* نضم المسجلين من جدول customers (اللي سجّلوا بياناتهم في «حسابي») حتى لو مطلبوش */
+  (admRegCustomers || []).forEach((r) => {
+    const key = String(r.phone || '').trim();
+    if (!key) return;
+    if (!map[key]) map[key] = { phone: key, name: r.name || '', count: 0, total: 0, last: Date.parse(r.last_seen) || 0, address: '', codes: [] };
+    const c = map[key];
+    if (!c.name && r.name) c.name = r.name;
+    c.registeredAt = Date.parse(r.created_at) || 0;
+    if (!c.last && r.last_seen) c.last = Date.parse(r.last_seen) || 0;
+  });
   return Object.keys(map).map((k) => map[k])
     .filter((c) => !admArchivedCust[c.phone])
-    .sort((a, b) => b.last - a.last);
+    .sort((a, b) => (b.last || b.registeredAt || 0) - (a.last || a.registeredAt || 0));
 }
 
 /* الشات: خيط لكل رقم تليفون */
@@ -723,15 +733,21 @@ function admNewProductForm(cat) {
 }
 
 function admCustomersScreen() {
-  const list = admCustList();
+  const all = admCustList();
+  const q = String(admCustQuery || '').trim().toLowerCase();
+  const list = q ? all.filter((c) => String(c.name || '').toLowerCase().includes(q) || String(c.phone || '').includes(q)) : all;
   return `
     ${admHead('العملاء')}
+    <div class="ad-card" style="padding:10px">
+      <input class="input" id="admCustSearch" placeholder="ابحث بالاسم أو التليفون" value="${esc(admCustQuery || '')}" />
+      <div class="ad-sub" style="margin-top:6px">${ar(all.length)} عميل مسجّل — منهم ${ar(all.filter((c) => c.count > 0).length)} طلبوا فعلاً</div>
+    </div>
     ${list.length ? list.map((c) => `
       <div class="ad-card" style="padding:0">
         <button class="ad-click" data-adm-cust="${esc(c.phone)}" style="padding:12px">
           <div class="ad-row1"><b>${esc(c.name || 'عميل')}</b><b style="margin-inline-start:auto">${money(c.total)}</b></div>
           <div class="ad-sub" dir="ltr" style="text-align:start">${esc(c.phone)}</div>
-          <div class="ad-sub">${ar(c.count)} أوردر · آخر أوردر ${esc(admTime(c.last))}</div>
+          <div class="ad-sub">${ar(c.count)} أوردر · ${c.total ? 'دفع ' + money(c.total) : 'لسه مطلبش'}${c.registeredAt ? ' · سجّل ' + esc(admTime(c.registeredAt)) : ''}</div>
         </button>
         <div class="ad-actions" style="padding:0 12px 11px">
           <button type="button" class="mini bad" data-adm-delcust="${esc(c.phone)}" data-adm-delcustname="${esc(c.name || '')}" data-adm-delcustn="${c.count}">حذف العميل</button>
@@ -943,6 +959,8 @@ let admOrdersRevision = 0;
 let admRemoteDrivers = null;
 /* العملاء المؤرشفين (تليفون → 1) — بيتملوا من السيرفر */
 let admArchivedCust = {};
+let admRegCustomers = null;
+let admCustQuery = '';
 let admNotifs = null;
 let admDrvStats = {};
 let admNotifAud = 'drivers';
@@ -990,6 +1008,12 @@ async function admLoadRemote() {
     pairs.forEach(([id, st]) => { if (st) map[id] = st; });
     admDrvStats = map;
   }
+  try {
+    if (typeof supaAuthCall === 'function') {
+      const reg = await supaAuthCall('/rest/v1/customers?select=phone,name,created_at,last_seen&order=created_at.desc&limit=2000');
+      if (Array.isArray(reg)) admRegCustomers = reg;
+    }
+  } catch (e) {}
   if (typeof supaArchivedCustomers === 'function') {
     const ac = await supaArchivedCustomers();
     if (Array.isArray(ac)) {
@@ -1180,6 +1204,14 @@ function renderAdminApp() {
     inp.value = '';
     inp.click();
   }));
+  const custSearch = $('#admCustSearch');
+  if (custSearch) custSearch.addEventListener('input', () => {
+    admCustQuery = custSearch.value || '';
+    const pos = custSearch.selectionStart;
+    renderAdminApp();
+    const again = $('#admCustSearch');
+    if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (e) {} }
+  });
   $$('#page-admin [data-adm-catimgpick]').forEach((b) => b.addEventListener('click', () => {
     const inp = document.getElementById('catimg-' + b.dataset.admCatimgpick);
     if (!inp) return;

@@ -807,6 +807,8 @@ function renderAccount() {
     profile.name = name;
     profile.phone = phone;
     write(K.profile, profile);
+    /* بنسجّل العميل على السيرفر كمان، عشان يظهر في لوحة الإدارة حتى لو لسه مطلبش */
+    if (typeof supaSaveCustomer === 'function') supaSaveCustomer(profile);
     editingProfile = false;
     renderAccount();
     toast('اتحفظ — بياناتك جاهزة');
