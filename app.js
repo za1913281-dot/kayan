@@ -390,11 +390,15 @@ function renderCategory() {
       <span class="cat-head-img"><img src="${catImage(cat)}" alt="${esc(cat.name)}" /></span>
       <div class="cat-head-tx">
         <h1 style="margin:0">${esc(cat.name)}</h1>
-        <p class="hint">${ar(items.length)} صنف · دوس على الصنف تشوف تفاصيله</p>
+        <p class="hint">${items.length ? ar(items.length) + ' صنف · دوس على الصنف تشوف تفاصيله' : 'مفيش أصناف في القسم ده دلوقتي'}</p>
       </div>
     </div>
     <div class="grid2">${items.map(productGridCardHtml).join('')}</div>
     ${items.length ? '' : '<div class="empty">مفيش أصناف متاحة في القسم ده دلوقتي</div>'}`;
+  /* العدّاد في الهيدر بيتظبط على عدد الكروت اللي اترسمت فعلاً */
+  const nCards = page.querySelectorAll('.grid2 .gcard').length;
+  const hintEl = page.querySelector('.cat-head .hint');
+  if (hintEl) hintEl.textContent = nCards ? ar(nCards) + ' صنف · دوس على الصنف تشوف تفاصيله' : 'مفيش أصناف في القسم ده دلوقتي';
 }
 
 
