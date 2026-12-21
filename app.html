@@ -34,7 +34,7 @@
   --bad:#E4644F;
   --r:16px;
   --tab-h:60px;
-  --deliv-h:30px;
+  --deliv-h:38px;
   --shadow:0 12px 30px rgba(0,0,0,.45);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -56,7 +56,7 @@ img{display:block;max-width:100%}
 .app{
   max-width:480px;margin:0 auto;min-height:100vh;background:var(--bg);
   position:relative;overflow-x:hidden;
-  padding-bottom:calc(var(--tab-h) + var(--deliv-h) + env(safe-area-inset-bottom) + 14px);
+  padding-bottom:calc(var(--tab-h) + var(--deliv-h) + env(safe-area-inset-bottom) + 16px);
 }
 @media(min-width:520px){
   body{background:#050403}
@@ -266,19 +266,19 @@ h1{font-size:19px;font-weight:900;margin:10px 0 2px;color:var(--ink)}
 
 /* ===== شريط السلة ===== */
 .cartbar{
-  position:fixed;inset-inline:0;bottom:calc(var(--tab-h) + var(--deliv-h) + env(safe-area-inset-bottom) + 10px);
-  z-index:50;width:min(452px,calc(100% - 24px));margin-inline:auto;
+  position:fixed;inset-inline:0;bottom:calc(var(--tab-h) + env(safe-area-inset-bottom));
+  z-index:50;width:100%;max-width:480px;margin-inline:auto;height:var(--deliv-h);
   display:none;align-items:center;justify-content:space-between;gap:10px;
   background:linear-gradient(100deg,var(--gold-l),var(--gold));color:#20180A;
-  border-radius:14px;padding:8px 12px;
-  box-shadow:0 10px 26px rgba(0,0,0,.5);
+  border-top:1px solid rgba(0,0,0,.25);
+  padding:0 14px;
 }
 .cartbar.on{display:flex}
-.cartbar-tx{display:flex;align-items:baseline;gap:7px;line-height:1.25;min-width:0;white-space:nowrap;overflow:hidden}
-.cartbar b{font-size:12.5px;font-weight:900}
+.cartbar-tx{display:flex;align-items:baseline;gap:7px;line-height:1;min-width:0;white-space:nowrap;overflow:hidden}
+.cartbar b{font-size:12px;font-weight:900}
 .cartbar span{font-size:11.5px;font-weight:800;opacity:.85}
 .cartbar span:before{content:"· ";opacity:.6}
-.cartbar .go{background:#1A1308;color:var(--gold-l);font-weight:900;font-size:12px;padding:8px 14px;border-radius:11px;flex:none}
+.cartbar .go{background:#1A1308;color:var(--gold-l);font-weight:900;font-size:11.5px;padding:6px 12px;border-radius:9px;flex:none;line-height:1.2}
 
 /* ===== شريط وقت التوصيل ===== */
 .delivbar{
@@ -452,7 +452,7 @@ textarea.input{min-height:74px;resize:vertical;line-height:1.6}
 .rate-stars{display:flex;gap:8px;justify-content:center;margin:6px 0 12px}
 .rate-stars button{font-size:32px;line-height:1;color:var(--line-2)}
 .rate-stars button.on{color:var(--gold)}
-.toast{position:fixed;inset-inline:0;bottom:calc(var(--tab-h) + var(--deliv-h) + 62px);z-index:90;display:flex;justify-content:center;pointer-events:none}
+.toast{position:fixed;inset-inline:0;bottom:calc(var(--tab-h) + var(--deliv-h) + 22px);z-index:90;display:flex;justify-content:center;pointer-events:none}
 .toast span{background:#241C14;color:var(--ink);border:1px solid var(--line-2);font-size:12px;font-weight:700;padding:9px 16px;border-radius:20px;opacity:0;transform:translateY(8px);transition:all .22s;box-shadow:var(--shadow)}
 .toast.on span{opacity:1;transform:none}
 .done{text-align:center;padding:22px 10px}
@@ -469,7 +469,7 @@ body.ad-mode{
   background:var(--bg);color:var(--ink);
 }
 body.ad-mode .topbar,body.ad-mode .locbar,body.ad-mode .tabbar,body.ad-mode .delivbar,body.ad-mode .cartbar{display:none}
-body.has-cart .app{padding-bottom:calc(var(--tab-h) + var(--deliv-h) + env(safe-area-inset-bottom) + 74px)}
+body.has-cart .delivbar{display:none}
 body.ad-mode .app{background:var(--bg);color:var(--ink);padding-bottom:24px}
 body.ad-mode main{padding:14px}
 .ad-top{display:flex;align-items:center;gap:10px;background:#17171C;color:#fff;border-radius:14px;padding:12px 13px;margin-bottom:14px}
@@ -615,7 +615,7 @@ body.ad-mode .muted{color:var(--ink-45)}
       <b id="cartCount">السلة</b>
       <span id="cartTotal"></span>
     </div>
-    <button class="go" data-go="checkout">كمّل الأوردر</button>
+    <button class="go" data-go="checkout">كمّل الأوردر ‹</button>
   </div>
 
   <div class="delivbar" id="delivbar">
