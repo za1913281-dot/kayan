@@ -972,7 +972,7 @@ function admUnlockedNow() {
   return false;
 }
 
-const ADM_BUILD = '2026-12-20 · 48';
+const ADM_BUILD = '2026-12-22 · 49';
 
 function admLoginForm() {
   const s = (typeof supaSession === 'function') ? supaSession() : null;
