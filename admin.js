@@ -674,14 +674,15 @@ function admProducts() {
       const list = all.filter((p) => p.cat === cat);
       return `
       <div class="ad-card" style="background:#f8f2e6">
-        <div class="ad-row1" style="margin-bottom:8px">
+        <div class="ad-row1" style="margin-bottom:6px;flex-wrap:wrap;gap:6px">
           <b style="font-size:14.5px">${esc(nameOf(cat))}</b>
           <span class="chip">${ar(list.length)} صنف</span>
-          <span class="sp" style="flex:1"></span>
-          <button class="mini ghost" data-adm-catimgpick="${esc(cat)}">غيّر صورة القسم</button>
-          <button class="mini ghost" data-adm-catimgreset="${esc(cat)}" title="رجوع لصورة القسم الافتراضية">الأصلية</button>
+        </div>
+        <div class="ad-actions" style="margin:0 0 8px;flex-wrap:wrap;gap:6px">
+          <button class="mini ghost" data-adm-catimgpick="${esc(cat)}" style="white-space:nowrap">غيّر صورة القسم</button>
+          <button class="mini ghost" data-adm-catimgreset="${esc(cat)}" style="white-space:nowrap">صورة القسم الأصلية</button>
+          <button class="mini ok" data-adm-newprod="${esc(cat)}" style="white-space:nowrap">+ إضافة منتج</button>
           <input id="catimg-${esc(cat)}" type="file" accept="image/*" data-adm-catimg="${esc(cat)}" style="position:absolute;opacity:0;width:1px;height:1px;overflow:hidden" tabindex="-1" aria-hidden="true" />
-          <button class="mini ok" data-adm-newprod="${esc(cat)}">+ إضافة منتج</button>
         </div>
         ${admNewFor === cat ? admNewProductForm(cat) : ''}
         ${list.map(admProdRow).join('') || '<div class="ad-sub">مفيش أصناف في القسم ده.</div>'}
