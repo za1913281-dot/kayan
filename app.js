@@ -678,10 +678,6 @@ function renderTrack() {
         ${i === stage ? `<div class="tl-s">${s.sub}</div>` : (i < stage ? '<div class="tl-s">خلصت</div>' : '')}
       </li>`).join('')}
     </ol>`;
-  const sendBtn = $('#chatSend');
-  if (sendBtn) sendBtn.addEventListener('click', () => sendChat(o));
-  const ci = $('#chatIn');
-  if (ci) ci.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendChat(o); } });
 }
 
 /* ===== شات الطلب ===== */
@@ -1175,6 +1171,9 @@ function closeSheet() { $('#scrim').classList.remove('on'); $('#sheet').classLis
 
 /* ===== ربط ===== */
 document.addEventListener('click', (e) => {
+  const cs = e.target.closest && e.target.closest('#chatSend');
+  if (cs) { const o = activeOrder(); if (o) sendChat(o); return; }
+
   const cat = e.target.closest('[data-cat]');
   if (cat) { state.cat = cat.dataset.cat; go('category'); return; }
   const nav = e.target.closest('[data-go]');
@@ -1314,3 +1313,11 @@ if (document.readyState === 'loading') {
 } else {
   bootNotifs();
 }
+
+
+/* Enter في خانة شات الطلب يبعت */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const t = e.target;
+  if (t && t.id === 'chatIn') { e.preventDefault(); const o = activeOrder(); if (o) sendChat(o); }
+});
