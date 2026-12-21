@@ -152,7 +152,7 @@ function starsHtml(avg) {
 function ratingLine(pid) {
   const { avg, count } = ratingOf(pid);
   if (!count) return `<div class="pcard-rate"><span class="stars">☆☆☆☆☆</span> جديد</div>`;
-  return `<div class="pcard-rate">${starsHtml(avg)}<b style="color:#2A1B12">${ar(avg)}</b> (${ar(count)})</div>`;
+  return `<div class="pcard-rate">${starsHtml(avg)}<b style="color:var(--gold-l)">${ar(avg)}</b> (${ar(count)})</div>`;
 }
 
 /* ===== سلة ===== */
@@ -194,11 +194,14 @@ const cartTotal = () => cartLines().reduce((s, l) => s + l.qty * l.p.price, 0);
 function renderCartBar() {
   const n = cartCount();
   const bar = $('#cartbar');
+  const badge = $('#cartBadge');
+  if (badge) { badge.textContent = ar(n); badge.classList.toggle('hide', !n); }
+  document.body.classList.toggle('has-cart', n > 0 && (route === 'home' || route === 'category'));
   /* على شاشة تأكيد الأوردر الشريط مش محتاج يظهر — الزبون أصلاً جوّه الأوردر */
-  if (!n || route === 'checkout') { bar.classList.remove('on'); return; }
+  if (!n || (route !== 'home' && route !== 'category')) { bar.classList.remove('on'); return; }
   bar.classList.add('on');
   $('#cartCount').textContent = 'السلة (' + ar(n) + ')';
-  $('#cartTotal').textContent = ' · ' + money(cartTotal());
+  $('#cartTotal').textContent = money(cartTotal());
 }
 function addToCart(id, qty) {
   const prod = products.find((x) => x.id === id);
@@ -269,19 +272,89 @@ function catImage(c) {
   } catch (e) { return c.img; }
 }
 
-function renderHome() {
-  const grid = $('#productGrid');
-  grid.className = 'cats';
-  grid.innerHTML = CATEGORIES.map((c) => `
-    <a class="cat" href="#/category" data-cat="${esc(c.id)}">
-      <img src="${catImage(c)}" alt="${esc(c.name)}" loading="lazy" />
-      <div class="cat-shade"></div>
-      <div class="cat-txt">
-        <div class="cat-name">${esc(c.name)}</div>
-        <div class="cat-n">${ar(catCount(c.id))} أصناف</div>
-      </div>
-    </a>`).join('');
+/* ===== كروت المنتجات (الشكل الداكن) ===== */
+function rateBadgeHtml(pid) {
+  const { avg, count } = ratingOf(pid);
+  if (!count) return '';
+  return `<span class="rate-badge"><i>★</i>${ar(avg)}</span>`;
 }
+
+function productCardHtml(p) {
+  return `<div class="rcard">
+    <div class="rcard-img" data-open="${esc(p.id)}">
+      <img src="${p.img}" alt="${esc(p.name)}" loading="lazy" />
+      ${rateBadgeHtml(p.id)}
+      ${p.popular ? '<span class="badge-top">الأكثر طلبًا</span>' : ''}
+    </div>
+    <div class="rcard-b">
+      <div class="rcard-name" data-open="${esc(p.id)}">${esc(p.name)}</div>
+      <div class="rcard-price">${money(p.price)}</div>
+      <button class="add-btn" data-add="${esc(p.id)}">أضف للسلة</button>
+    </div>
+  </div>`;
+}
+
+function productRowHtml(p) {
+  const { avg, count } = ratingOf(p.id);
+  const meta = count
+    ? `<span class="stars">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))}</span><span>${ar(avg)}</span><span>·</span><span>${ar(count)} تقييم</span>`
+    : '<span>جديد · لسه مفيش تقييم</span>';
+  return `<div class="mrow">
+    <div class="mrow-img" data-open="${esc(p.id)}"><img src="${p.img}" alt="${esc(p.name)}" loading="lazy" /></div>
+    <div class="mrow-b">
+      <b data-open="${esc(p.id)}">${esc(p.name)}</b>
+      ${p.desc ? `<small>${esc(p.desc)}</small>` : ''}
+      <div class="mrow-meta">${meta}</div>
+      <div class="mrow-price">${money(p.price)}</div>
+    </div>
+    <button class="mrow-add" data-add="${esc(p.id)}" aria-label="أضف للسلة">+</button>
+  </div>`;
+}
+
+function searchHtml(q) {
+  const s = String(q || '').trim().toLowerCase();
+  if (!s) return '';
+  const list = products.filter((p) => prodAvailable(p.id) && ((p.name + ' ' + (p.desc || '')).toLowerCase().indexOf(s) >= 0));
+  return list.length ? list.map(productRowHtml).join('') : '<div class="empty">مفيش صنف بالاسم ده</div>';
+}
+
+function renderHome() {
+  const nm = String(profile.name || '').trim();
+  const wn = $('#welcomeName');
+  if (wn) wn.textContent = nm ? 'أهلاً، ' + nm : 'أهلاً بيك في ' + BRAND.name;
+  const ws = $('#welcomeSub');
+  if (ws) ws.textContent = BRAND.tagline;
+
+  const pop = products.filter((p) => p.popular && prodAvailable(p.id));
+  const popRow = $('#popularRow');
+  const popWrap = $('#railPopularWrap');
+  if (popRow) popRow.innerHTML = pop.map(productCardHtml).join('');
+  if (popWrap) popWrap.style.display = pop.length ? '' : 'none';
+
+  const grid = $('#productGrid');
+  if (grid) {
+    grid.className = 'cats';
+    grid.innerHTML = CATEGORIES.map((c) => `
+      <a class="cat" href="#/category" data-cat="${esc(c.id)}">
+        <span class="cat-ring"><i><img src="${catImage(c)}" alt="${esc(c.name)}" loading="lazy" /></i></span>
+        <span class="cat-name">${esc(c.name)}</span>
+        <span class="cat-n">${ar(catCount(c.id))} صنف</span>
+      </a>`).join('');
+  }
+
+  const rails = $('#catRails');
+  if (rails) {
+    rails.innerHTML = CATEGORIES.map((c) => {
+      const items = products.filter((p) => p.cat === c.id && prodAvailable(p.id));
+      if (!items.length) return '';
+      return `<section>
+        <div class="rail-head"><h2>${esc(c.name)}</h2><button class="link" data-cat="${esc(c.id)}">عرض الكل</button></div>
+        <div class="rail">${items.map(productCardHtml).join('')}</div>
+      </section>`;
+    }).join('');
+  }
+}
+
 
 function renderCategory() {
   const cat = CATEGORIES.find((c) => c.id === state.cat) || CATEGORIES[0];
@@ -292,27 +365,17 @@ function renderCategory() {
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
       كل الأقسام
     </button>
-    <h1>${esc(cat.name)}</h1>
-    <p class="hint" style="margin-bottom:14px">${ar(items.length)} صنف · اختار ودوس +</p>
-    <div class="grid" id="catGrid">
-      ${items.map((p) => `
-        <div class="pcard">
-          ${p.popular ? '<span class="badge-top">الأكثر طلبًا</span>' : ''}
-          <img class="pcard-img" src="${p.img}" alt="${esc(p.name)}" loading="lazy" data-open="${esc(p.id)}" />
-          <div class="pcard-body">
-            <div class="pcard-name" data-open="${esc(p.id)}">${esc(p.name)}</div>
-            ${p.desc ? `<div class="pcard-desc" data-open="${esc(p.id)}" style="font-size:11.5px;line-height:1.5;color:#8a7a68;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(p.desc)}</div>` : ''}
-            ${ratingLine(p.id)}
-            <div class="pcard-foot">
-              <div class="price">${money(p.price)}</div>
-              <button class="add" data-add="${esc(p.id)}" aria-label="أضف">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-              </button>
-            </div>
-          </div>
-        </div>`).join('')}
-    </div>`;
+    <div class="cat-head">
+      <span class="cat-head-img"><img src="${catImage(cat)}" alt="${esc(cat.name)}" /></span>
+      <div class="cat-head-tx">
+        <h1 style="margin:0">${esc(cat.name)}</h1>
+        <p class="hint">${ar(items.length)} صنف · دوس على الصنف تشوف تفاصيله</p>
+      </div>
+    </div>
+    <div class="mlist">${items.map(productRowHtml).join('')}</div>
+    ${items.length ? '' : '<div class="empty">مفيش أصناف متاحة في القسم ده دلوقتي</div>'}`;
 }
+
 
 function openProduct(id) {
   const p = products.find((x) => x.id === id);
@@ -321,16 +384,16 @@ function openProduct(id) {
   $('#sheetBody').innerHTML = `
     <img class="sheet-img" src="${p.img}" alt="" />
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-top:12px">
-      <div>
-        <h1 style="font-size:18px">${esc(p.name)}</h1>
-        <div class="pcard-rate" style="margin-top:4px">${count ? starsHtml(avg) + ' <b style="color:#2A1B12">' + ar(avg) + '</b> (' + ar(count) + ' تقييم)' : '<span class="stars">☆☆☆☆☆</span> لسه مفيش تقييم'}</div>
+      <div style="min-width:0">
+        <h1 style="font-size:17px;margin:0">${esc(p.name)}</h1>
+        <div class="pcard-rate" style="margin-top:5px">${count ? starsHtml(avg) + ' <b style="color:var(--gold-l)">' + ar(avg) + '</b> (' + ar(count) + ' تقييم)' : '<span class="stars">☆☆☆☆☆</span> لسه مفيش تقييم'}</div>
       </div>
-      <div class="price" style="font-size:17px">${money(p.price)}</div>
+      <div class="price" style="font-size:17px;white-space:nowrap">${money(p.price)}</div>
     </div>
-    <p style="font-size:13px;color:var(--ink-70);margin:10px 0 14px">${esc(p.desc || '')}</p>
+    <p style="font-size:12.5px;color:var(--ink-70);margin:10px 0 14px;line-height:1.85">${esc(p.desc || '')}</p>
     <div class="row" style="margin-bottom:12px">
       <div class="qty"><button data-q="-1">−</button><b id="sheetQty">١</b><button data-q="1">+</button></div>
-      <div style="font-size:12px;color:var(--ink-45)">الإجمالي <b id="sheetSum" style="color:var(--brand)">${money(p.price)}</b></div>
+      <div style="font-size:11.5px;color:var(--ink-45)">الإجمالي <b id="sheetSum" style="color:var(--gold-l)">${money(p.price)}</b></div>
     </div>
     <button class="btn" id="sheetAdd">أضف للسلة</button>`;
   openSheet();
@@ -346,6 +409,7 @@ function openProduct(id) {
     if (e.target.closest('#sheetAdd')) { addToCart(p.id, q); closeSheet(); }
   });
 }
+
 
 /* ===== الأوردر ===== */
 function renderCheckout() {
@@ -363,13 +427,13 @@ function renderCheckout() {
     <h1>كمّل الأوردر</h1>
     <p class="hint" style="margin-bottom:16px">خطوتين وخلاص — الدفع كاش عند الاستلام.</p>
 
-    <div style="background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:16px">
+    <div class="panel" style="margin-bottom:14px">
       ${lines.map((l) => `<div class="oline" style="font-size:13px;padding:6px 0;align-items:center;gap:8px">
         <span style="flex:1">${esc(l.p.name)}</span>
         <span class="cqty" style="display:inline-flex;align-items:center;gap:6px;flex:none">
-          <button class="cq" data-cq="-1" data-cid="${esc(l.p.id)}" aria-label="قلل الكمية" style="width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line);background:#fff;font-weight:800;line-height:1">−</button>
+          <button class="cq" data-cq="-1" data-cid="${esc(l.p.id)}" aria-label="قلل الكمية" style="width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:var(--card-2);color:var(--gold);font-weight:800;line-height:1">−</button>
           <b style="min-width:16px;text-align:center">${ar(l.qty)}</b>
-          <button class="cq" data-cq="1" data-cid="${esc(l.p.id)}" aria-label="زود الكمية" style="width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line);background:#fff;font-weight:800;line-height:1">+</button>
+          <button class="cq" data-cq="1" data-cid="${esc(l.p.id)}" aria-label="زود الكمية" style="width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:var(--card-2);color:var(--gold);font-weight:800;line-height:1">+</button>
         </span>
         <b style="flex:none;min-width:52px;text-align:left">${money(l.p.price * l.qty)}</b>
         <button class="cdel" data-cdel="${esc(l.p.id)}" aria-label="شيل الصنف" style="flex:none;color:var(--bad);font-size:11.5px;font-weight:700;padding:2px 4px">شيل</button>
@@ -520,7 +584,7 @@ function renderNotifs() {
       const d = new Date(ts);
       const when = isNaN(d) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
       return `<div class="ocard" style="padding:13px">
-        <div style="font-size:11.5px;color:#8a7d70">${esc(when)}</div>
+        <div style="font-size:10.5px;color:var(--ink-45)">${esc(when)}</div>
         <div style="font-size:14px;margin-top:6px;line-height:1.85">${esc(x.body)}</div>
       </div>`;
     }).join('') : `<div class="empty"><div>مفيش إشعارات لسه</div><p class="hint">أول ما المحل يبعت حاجة هتلاقيها هنا.</p></div>`}`;
@@ -637,14 +701,14 @@ function openDriverRating(orderId) {
     <div style="font-weight:800;font-size:15px;margin-bottom:4px">قيّم المندوب</div>
     <p class="hint" style="margin-bottom:12px">أوردر ${esc(o.code)} — التقييم ده للمندوب لوحده، مش للمطعم.</p>
     <div id="drvStars" style="display:flex;gap:6px;justify-content:center;margin-bottom:12px">
-      ${[1,2,3,4,5].map((n) => `<button data-dstar="${n}" style="font-size:30px;line-height:1;color:${n <= drvStars ? '#D9A13B' : '#E4D9C6'}">★</button>`).join('')}
+      ${[1,2,3,4,5].map((n) => `<button data-dstar="${n}" style="font-size:30px;line-height:1;color:${n <= drvStars ? 'var(--gold)' : 'var(--line-2)'}">★</button>`).join('')}
     </div>
     <textarea id="drvComment" class="input" rows="3" placeholder="تعليق (اختياري)" style="width:100%;resize:vertical">${esc((o.driverRating && o.driverRating.comment) || '')}</textarea>
     <button class="btn" id="drvSaveRating" style="width:100%;margin-top:12px">حفظ التقييم</button>`;
   openSheet();
   $$('#drvStars [data-dstar]').forEach((b) => b.addEventListener('click', () => {
     drvStars = Number(b.dataset.dstar);
-    $$('#drvStars [data-dstar]').forEach((x) => { x.style.color = Number(x.dataset.dstar) <= drvStars ? '#D9A13B' : '#E4D9C6'; });
+    $$('#drvStars [data-dstar]').forEach((x) => { x.style.color = Number(x.dataset.dstar) <= drvStars ? 'var(--gold)' : 'var(--line-2)'; });
   }));
   $('#drvSaveRating').addEventListener('click', async () => {
     if (!drvStars) { toast('اختار النجوم الأول'); return; }
@@ -682,9 +746,9 @@ function profileCardHtml() {
       <button class="editlink" id="editProfile">تعديل البيانات</button>
     </div>
     <div class="acc-stats">
-      <div class="stat"><b>${orders.length}</b><span>أوردر</span></div>
-      <div class="stat"><b>${orders.filter((o) => o.status === 'delivered').length}</b><span>اتسلّم</span></div>
-      <div class="stat"><b>${reviews.filter((r) => r.author === profile.name).length}</b><span>تقييم</span></div>
+      <div class="stat"><b>${ar(orders.length)}</b><span>أوردر</span></div>
+      <div class="stat"><b>${ar(orders.filter((o) => o.status === 'delivered').length)}</b><span>اتسلّم</span></div>
+      <div class="stat"><b>${ar(reviews.filter((r) => r.author === profile.name).length)}</b><span>تقييم</span></div>
     </div>
     <p class="hint" style="text-align:center;margin-top:14px">دوس على صورتك أو «تعديل البيانات» لو عايز تغيّر حاجة.</p>`;
 }
@@ -748,7 +812,7 @@ function notifCardHtml() {
   const list = custNotifs || [];
   const n = custNotifUnread();
   return `
-  <div class="card" style="margin-bottom:12px">
+  <div class="panel" style="margin-bottom:12px">
     <div style="display:flex;align-items:center;gap:8px">
       <b style="font-size:15px">الإشعارات</b>
       ${n ? `<span style="background:#b3261e;color:#fff;border-radius:99px;font-size:11px;padding:1px 8px">${String(n).toLocaleString('ar-EG')} جديد</span>` : ''}
@@ -759,7 +823,7 @@ function notifCardHtml() {
       const d = new Date(ts);
       const when = isNaN(d) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
       return `<div style="border-top:1px dashed #e9ddc9;margin-top:9px;padding-top:9px">
-        <div style="font-size:11.5px;color:#8a7d70">${esc(when)}${fresh ? ' · جديد' : ''}</div>
+        <div style="font-size:10.5px;color:var(--ink-45)">${esc(when)}${fresh ? ' · جديد' : ''}</div>
         <div style="font-size:13.5px;margin-top:3px;line-height:1.7">${esc(x.body)}</div>
       </div>`;
     }).join('') : `<div class="muted" style="font-size:13px;margin-top:8px">مفيش إشعارات لسه.</div>`}
@@ -876,7 +940,7 @@ function renderSupport() {
     </div>
 
     <div class="section-title">أسئلة متكررة</div>
-    <div style="background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px">
+    <div class="panel">
       <div style="font-size:13px;font-weight:700;margin-bottom:6px">بتوصلوا في قد إيه؟</div>
       <div style="font-size:12.5px;color:var(--ink-70);margin-bottom:14px">من ٤٥ لـ ٦٠ دقيقة في الأوقات العادية.</div>
       <div style="font-size:13px;font-weight:700;margin-bottom:6px">أقدر أدفع أونلاين؟</div>
@@ -919,8 +983,17 @@ function go(name) {
   route = name;
   document.body.classList.toggle('ad-mode', name === 'admin');
   $$('.page').forEach((p) => p.classList.toggle('on', p.id === 'page-' + name));
-  $$('.navbtn').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
-  if (name === 'home') renderHome();
+  const navName = (name === 'category') ? 'home' : name;
+  $$('.navbtn').forEach((b) => b.classList.toggle('on', b.dataset.go === navName));
+  if (name === 'home') {
+    const sq = $('#q');
+    if (sq) sq.value = '';
+    const sw = $('#searchWrap');
+    if (sw) sw.hidden = true;
+    const sb = $('#homeBody');
+    if (sb) sb.hidden = false;
+    renderHome();
+  }
   if (name === 'category') renderCategory();
   if (name === 'checkout') renderCheckout();
   if (name === 'orders') {
@@ -979,6 +1052,10 @@ function boot() {
   $('#brandName').textContent = BRAND.name;
   $('#brandSub').textContent = BRAND.tagline;
   document.title = BRAND.name;
+  const loc = $('#locText');
+  if (loc) loc.textContent = 'التوصيل إلى: ' + BRAND.address;
+  const dv = $('#delivTime');
+  if (dv) dv.textContent = BRAND.delivery.time;
   renderCartBar();
   const h = (location.hash || '#/home').replace('#/', '');
   go(['home', 'category', 'checkout', 'orders', 'account', 'support', 'notifs', 'admin'].includes(h) ? h : 'home');
@@ -1025,8 +1102,27 @@ if ('serviceWorker' in navigator) {
 
 /* آخر حاجة في app.js: الإقلاع يستنى DOMContentLoaded
    عشان الملفات الاختيارية (chatbot.js / admin.js / supa.js) تكون اتحمّلت قبل أي render */
+/* البحث في الرئيسية: بيفلتر الأصناف بالاسم والوصف */
+function bindSearch() {
+  const q = document.getElementById('q');
+  const wrap = document.getElementById('searchWrap');
+  const list = document.getElementById('searchList');
+  const body = document.getElementById('homeBody');
+  if (!q || !wrap || !list || !body) return;
+  const apply = () => {
+    const v = q.value.trim();
+    const on = v.length > 0;
+    wrap.hidden = !on;
+    body.hidden = on;
+    if (on) list.innerHTML = searchHtml(v);
+  };
+  q.addEventListener('input', apply);
+  q.addEventListener('search', apply);
+}
+
 function bootAll() {
   boot();
+  bindSearch();
   /* صور المنتجات من IndexedDB — بنرسم تاني بعد ما تجهز */
   if (typeof idbLoadImages === 'function') {
     idbLoadImages().then((n) => {
