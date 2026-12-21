@@ -773,8 +773,39 @@ function admCustomer(phone) {
       <div class="ad-card">
         <div class="ad-row1"><b>${esc(o.code)}</b><span class="chip ${admSt(o.status).cls}">${admSt(o.status).label}</span><b style="margin-inline-start:auto">${money(o.total)}</b></div>
         <div class="ad-sub">${(o.items || []).map((i) => esc(i.name) + ' ×' + ar(i.qty)).join(' · ')}</div>
-        <div class="ad-actions"><button type="button" class="mini ghost" data-adm-print="${esc(o.id)}">طباعة</button></div>
+        <div class="ad-actions"><button type="button" class="mini ghost" data-adm-print="${esc(o.id)}">طباعة</button><button type="button" class="mini ghost" data-adm-omsg="${esc(o.id)}" data-adm-omsgcode="${esc(o.code)}">شات الطلب</button></div>
       </div>`).join('')}`;
+}
+
+async function admOpenOrderChat(orderId, code) {
+  const rows = (typeof supaCall === 'function')
+    ? await supaCall('/rest/v1/rpc/admin_msg_list', { method: 'POST', body: { p_order_id: orderId } })
+    : null;
+  const list = Array.isArray(rows) ? rows : [];
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  const rowsHtml = list.length
+    ? list.map((m) => {
+        const who = m.sender === 'customer' ? 'الزبون' : 'المندوب';
+        const cls = m.sender === 'customer' ? '#FFF7E0' : '#E8F1FF';
+        const t = new Date(m.created_at);
+        const when = isNaN(t.getTime()) ? '' : t.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+        return `<div style="background:${cls};border:1px solid #EADFCB;border-radius:10px;padding:8px 10px;margin-bottom:7px">
+          <div style="font-size:10.5px;font-weight:800;color:#8a6a1f">${who} · ${when}</div>
+          <div style="font-size:13px;line-height:1.7;margin-top:3px">${esc(m.body)}</div></div>`;
+      }).join('')
+    : '<div style="text-align:center;color:#8b7f70;font-size:12.5px;padding:18px">مفيش رسايل في الطلب ده.</div>';
+  box.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:440px;width:100%;max-height:80vh;display:flex;flex-direction:column;overflow:hidden">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #EFE6D8">
+      <b style="font-size:13.5px">شات الطلب ${esc(code || '')}</b>
+      <button type="button" class="adm-chat-x" style="border:none;background:none;font-size:20px;line-height:1;cursor:pointer;color:#8b7f70">×</button>
+    </div>
+    <div style="padding:12px;overflow-y:auto">${rowsHtml}</div>
+  </div>`;
+  document.body.appendChild(box);
+  box.addEventListener('click', (e) => {
+    if (e.target === box || (e.target.closest && e.target.closest('.adm-chat-x'))) box.remove();
+  });
 }
 
 function admDriversScreen() {
@@ -1314,6 +1345,7 @@ function renderAdminApp() {
     renderAdminApp();
     toast(d.active ? 'المندوب رجع نشط' : 'حساب المندوب اتوقف');
   }));
+  $$('#page-admin [data-adm-omsg]').forEach((b) => b.addEventListener('click', () => admOpenOrderChat(b.dataset.admOmsg, b.dataset.admOmsgcode)));
   $$('#page-admin [data-adm-deldrv]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.admDeldrv;
     const nm = b.dataset.admDeldrvname || 'المندوب';
