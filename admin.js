@@ -745,7 +745,7 @@ function admCustomersScreen() {
     ${list.length ? list.map((c) => `
       <div class="ad-card" style="padding:0">
         <button class="ad-click" data-adm-cust="${esc(c.phone)}" style="padding:12px">
-          <div class="ad-row1"><b>${esc(c.name || 'عميل')}</b><b style="margin-inline-start:auto">${money(c.total)}</b></div>
+          <div class="ad-row1"><b>${esc(c.name || 'عميل')}</b><b style="margin-inline-start:auto;font-size:12.5px;color:${c.count ? 'inherit' : '#8a7d70'}">${c.count ? money(c.total) : 'عميل جديد'}</b></div>
           <div class="ad-sub" dir="ltr" style="text-align:start">${esc(c.phone)}</div>
           <div class="ad-sub">${ar(c.count)} أوردر · ${c.total ? 'دفع ' + money(c.total) : 'لسه مطلبش'}${c.registeredAt ? ' · سجّل ' + esc(admTime(c.registeredAt)) : ''}</div>
         </button>
@@ -1363,9 +1363,17 @@ function renderAdminApp() {
         const r = await supaArchiveCustomer(phone, nm, cnt);
         if (!r) { toast('مش قادر أرشف العميل — جرّب تاني'); return; }
         admArchivedCust[phone] = 1;
+        /* لو ده حساب مسجّل في جدول customers، بنشيله من السيرفر كمان
+           عشان مايرجعش يظهر تاني بعد إعادة التحميل */
+        try {
+          if (typeof supaAuthCall === 'function' && supaSession()) {
+            await supaAuthCall('/rest/v1/customers?phone=eq.' + encodeURIComponent(String(phone).replace(/[^0-9]/g, '')), { method: 'DELETE' });
+          }
+        } catch (e) {}
+        if (Array.isArray(admRegCustomers)) admRegCustomers = admRegCustomers.filter((x) => String(x.phone) !== String(phone).replace(/[^0-9]/g, ''));
         admScreen = 'customers';
         renderAdminApp();
-        toast('العميل اتأرشف — أوردراته فضلت في التقارير');
+        toast('العميل اتشال من القايمة');
       }
     });
   }));
