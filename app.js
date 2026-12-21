@@ -194,7 +194,8 @@ const cartTotal = () => cartLines().reduce((s, l) => s + l.qty * l.p.price, 0);
 function renderCartBar() {
   const n = cartCount();
   const bar = $('#cartbar');
-  if (!n) { bar.classList.remove('on'); return; }
+  /* على شاشة تأكيد الأوردر الشريط مش محتاج يظهر — الزبون أصلاً جوّه الأوردر */
+  if (!n || route === 'checkout') { bar.classList.remove('on'); return; }
   bar.classList.add('on');
   $('#cartCount').textContent = 'السلة (' + ar(n) + ')';
   $('#cartTotal').textContent = ' · ' + money(cartTotal());
@@ -450,13 +451,23 @@ async function placeOrder({ name, phone, addr }) {
   renderCartBar();
   go('orders');
   $('#page-orders').insertAdjacentHTML('afterbegin', `
-    <div class="done">
+    <div class="done" id="orderDone">
       <div class="done-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 5 5L20 6.5"/></svg></div>
       <div style="font-weight:800;font-size:16px;margin-bottom:6px">وصلنا أوردرك</div>
       <div class="done-code">${esc(order.code)}</div>
       <p class="hint" style="margin-top:8px">هنتصل بيك على ${esc(order.phone)} نتأكد العنوان، والدفع كاش عند الاستلام.</p>
       <p class="hint" style="margin-top:4px">حساب الأوردر: ${money(order.total)} غير شامل حساب التوصيل.</p>
+      <button class="btn ghost sm" id="orderDoneOk" style="margin-top:12px">تمام</button>
     </div>`);
+  /* البانر ده تأكيد مؤقت: بيتشال لما الزبون يدوس «تمام» أو بعد ١٥ ثانية،
+     عشان صفحة «طلباتي» تفضل قايمة أوردرات نضيفة */
+  const doneBox = $('#orderDone');
+  const dropDone = () => { const d = $('#orderDone'); if (d) d.remove(); };
+  if (doneBox) {
+    const okBtn = $('#orderDoneOk');
+    if (okBtn) okBtn.addEventListener('click', dropDone);
+    setTimeout(dropDone, 15000);
+  }
 }
 
 /* ===== طلباتي ===== */
