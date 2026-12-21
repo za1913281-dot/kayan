@@ -562,6 +562,22 @@ body.ad-mode .muted{color:var(--ink-45)}
 .drv-call svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 .drv-call.off{background:var(--card-2);color:var(--ink-45);border:1px solid var(--line-2);cursor:default}
 .drv-note{font-size:10.5px;color:var(--ink-45);margin:-8px 4px 14px;text-align:center}
+/* ===== شات الطلب ===== */
+.chat-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:4px 0 18px}
+.chat-h{font-size:12.5px;font-weight:900;color:var(--gold-l);margin-bottom:9px}
+.chat-list{max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;padding:2px}
+.chat-empty{font-size:11.5px;color:var(--ink-45);text-align:center;padding:14px 6px}
+.msg{max-width:82%;display:flex;flex-direction:column;gap:3px}
+.msg.me{align-self:flex-start;align-items:flex-start}
+.msg.them{align-self:flex-end;align-items:flex-end}
+.msg-b{font-size:12.5px;line-height:1.7;padding:8px 11px;border-radius:13px;background:var(--card-2);color:var(--ink);border:1px solid var(--line)}
+.msg.me .msg-b{background:var(--gold);color:#191203;border-color:var(--gold);font-weight:700}
+.msg-t{font-size:9.5px;color:var(--ink-45);padding:0 3px}
+.chat-in{display:flex;gap:8px;margin-top:10px}
+.chat-in .input{margin:0;flex:1;font-size:12.5px;padding:10px 12px}
+.chat-send{flex:none;width:42px;height:42px;border-radius:12px;border:none;background:var(--gold);color:#191203;display:grid;place-items:center;cursor:pointer}
+.chat-send svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
 .cat-num{color:var(--gold-l);font-weight:900;font-size:12.5px}
 /* ===== تتبع الطلب ===== */
 .track-hero{background:linear-gradient(160deg,var(--card-2),var(--card));border:1px solid var(--line-2);border-radius:18px;padding:14px 15px;margin-bottom:16px}
@@ -706,8 +722,8 @@ body.ad-mode .muted{color:var(--ink-45)}
 
 <script>window.KAYAN_APP = (location.hash.indexOf('/admin') >= 0) ? 'admin' : 'customer';</script>
 <script src="admin.js?v=56"></script>
-<script src="supa.js?v=22"></script>
-<script src="app.js?v=49"></script>
+<script src="supa.js?v=23"></script>
+<script src="app.js?v=50"></script>
 <script src="chatbot.js?v=9"></script>
 <script src="update.js?v=4"></script>
 </body>

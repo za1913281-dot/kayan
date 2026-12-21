@@ -162,13 +162,44 @@ async function supaPlaceOrder(order) {
 }
 
 async function supaTrackOrder(code, phone) {
-  const rows = await supaCall('/rest/v1/rpc/track_order', {
+  /* بنجرّب الدالة الكاملة الأول (بترجّع رقم المندوب كمان)، ولو مش موجودة على السيرفر
+     بنرجع للدالة القديمة — عشان التطبيق يفضل شغال في كل الحالات */
+  let rows = await supaCall('/rest/v1/rpc/track_order_full', {
     method: 'POST',
     body: { p_code: code, p_phone: phone }
   });
+  let full = true;
+  if (rows === null) {
+    full = false;
+    rows = await supaCall('/rest/v1/rpc/track_order', {
+      method: 'POST',
+      body: { p_code: code, p_phone: phone }
+    });
+  }
   if (!Array.isArray(rows) || !rows.length) return null;
   const r = rows[0];
-  return { code: r.code, status: r.status, total: Number(r.total), items: r.items, driverId: r.driver_id || null, driverName: r.driver_name || null, createdAt: Date.parse(r.created_at) || Date.now() };
+  return {
+    code: r.code, status: r.status, total: Number(r.total), items: r.items,
+    driverId: r.driver_id || null,
+    driverName: r.driver_name || null,
+    driverPhone: (full && r.driver_phone) ? String(r.driver_phone) : null,
+    createdAt: Date.parse(r.created_at) || Date.now()
+  };
+}
+
+/* ---------- شات الطلب (زبون ↔ مندوب) ---------- */
+async function supaOrderMsgSend(code, phone, body) {
+  return supaCall('/rest/v1/rpc/order_msg_send', {
+    method: 'POST',
+    body: { p_code: code, p_phone: phone, p_body: body }
+  });
+}
+async function supaOrderMsgList(code, phone) {
+  const rows = await supaCall('/rest/v1/rpc/order_msg_list', {
+    method: 'POST',
+    body: { p_code: code, p_phone: phone }
+  });
+  return Array.isArray(rows) ? rows : [];
 }
 
 /* أول ما الصفحة تحمّل: نحدّث الأسعار والإتاحة من الداتابيز (لو الشبكة رجّعت)

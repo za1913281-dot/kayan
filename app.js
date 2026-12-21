@@ -579,6 +579,8 @@ async function syncOrderStatuses() {
     try { r = await supaTrackOrder(o.code, o.phone); } catch (e) { r = null; }
     if (!r) continue;
     if (r.status && o.status !== r.status) { o.status = r.status; changed = true; }
+    if (r.driverName && o.driverName !== r.driverName) { o.driverName = r.driverName; changed = true; }
+    if (r.driverPhone && o.driverPhone !== r.driverPhone) { o.driverPhone = r.driverPhone; changed = true; }
     if (r.status === 'delivered' && typeof supaCall === 'function') {
       try {
         const rv = await supaCall('/rest/v1/rpc/driver_rating_for', { method: 'POST', body: { p_code: o.code, p_phone: String(o.phone).replace(/[^0-9]/g, '') } });
@@ -659,6 +661,16 @@ function renderTrack() {
       </div>
     </div>
     ${driverCardHtml(o)}
+    ${orderStage(o.status) >= 2 ? `<div class="chat-card">
+      <div class="chat-h">شات مع المندوب</div>
+      <div class="chat-list" id="chatList"><div class="chat-empty">مفيش رسايل لسه — اكتب أول رسالة.</div></div>
+      <div class="chat-in">
+        <input id="chatIn" class="input" placeholder="اكتب رسالتك للمندوب…" maxlength="500" />
+        <button id="chatSend" class="chat-send" aria-label="إرسال">
+          <svg viewBox="0 0 24 24"><path d="M3.5 12 20.5 4l-4 8 4 8z"/></svg>
+        </button>
+      </div>
+    </div>` : ''}
     <ol class="tl">${TRACK_STEPS.map((s, i) => `
       <li class="${i < stage ? 'done' : ''}${i === stage ? ' now' : ''}">
         <span class="tl-ic"><svg viewBox="0 0 24 24">${s.ic}</svg></span>
@@ -666,6 +678,47 @@ function renderTrack() {
         ${i === stage ? `<div class="tl-s">${s.sub}</div>` : (i < stage ? '<div class="tl-s">خلصت</div>' : '')}
       </li>`).join('')}
     </ol>`;
+  const sendBtn = $('#chatSend');
+  if (sendBtn) sendBtn.addEventListener('click', () => sendChat(o));
+  const ci = $('#chatIn');
+  if (ci) ci.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendChat(o); } });
+}
+
+/* ===== شات الطلب ===== */
+function chatTime(ts) {
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
+}
+async function loadChat(o) {
+  const list = $('#chatList');
+  if (!list || typeof supaOrderMsgList !== 'function') return;
+  let rows = [];
+  try { rows = await supaOrderMsgList(o.code, o.phone); } catch (e) { rows = []; }
+  if (!$('#chatList')) return;
+  if (!rows.length) {
+    $('#chatList').innerHTML = '<div class="chat-empty">مفيش رسايل لسه — اكتب أول رسالة.</div>';
+    return;
+  }
+  $('#chatList').innerHTML = rows.map((m) => `
+    <div class="msg ${m.sender === 'customer' ? 'me' : 'them'}">
+      <div class="msg-b">${esc(m.body)}</div>
+      <div class="msg-t">${chatTime(m.created_at)}</div>
+    </div>`).join('');
+  $('#chatList').scrollTop = $('#chatList').scrollHeight;
+}
+async function sendChat(o) {
+  const inp = $('#chatIn');
+  if (!inp) return;
+  const body = inp.value.trim();
+  if (!body) return;
+  inp.value = '';
+  try {
+    await supaOrderMsgSend(o.code, o.phone, body);
+  } catch (e) {
+    toast('الرسالة مابعتتش — جرّب تاني');
+  }
+  loadChat(o);
 }
 
 function renderNotifs() {
@@ -1105,7 +1158,9 @@ function go(name) {
   }
   if (name === 'track') {
     renderTrack();
-    syncOrderStatuses().then((ch) => { if (ch) renderTrack(); }).catch(() => {});
+    const o0 = activeOrder();
+    if (o0) loadChat(o0);
+    syncOrderStatuses().then((ch) => { if (ch) renderTrack(); const o1 = activeOrder(); if (o1) loadChat(o1); }).catch(() => {});
   }
   if (name === 'support') renderSupport();
   if (name === 'notifs') { renderNotifs(); loadCustNotifs(); }

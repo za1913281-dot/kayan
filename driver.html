@@ -18,6 +18,20 @@
   .top button{background:transparent;border:1px solid #3a332b;color:#e9ddc9;border-radius:10px;padding:6px 10px;font-size:12px}
   .wrap{padding:14px;max-width:560px;margin:0 auto}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .btn.call{background:#1e5aa8;color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+  .chat{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+  .chat-h{font-size:12.5px;font-weight:800;color:#8a6a1f;margin-bottom:8px}
+  .chat-list{max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+  .chat-empty{font-size:11.5px;color:var(--muted);text-align:center;padding:10px}
+  .msg{max-width:82%;display:flex;flex-direction:column;gap:2px}
+  .msg.me{align-self:flex-start;align-items:flex-start}
+  .msg.them{align-self:flex-end;align-items:flex-end}
+  .msg-b{font-size:12.5px;line-height:1.65;padding:8px 11px;border-radius:12px;background:#f2ece0;color:var(--ink)}
+  .msg.me .msg-b{background:var(--gold);color:#fff}
+  .msg-t{font-size:9.5px;color:var(--muted)}
+  .chat-in{display:flex;gap:8px;margin-top:9px}
+  .chat-in input{flex:1;font-family:inherit;font-size:12.5px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .chat-in button{flex:none;background:var(--gold);color:#fff;border:none;border-radius:10px;padding:0 14px;font-weight:800;font-size:12px;font-family:inherit}
   .row1{display:flex;align-items:center;gap:8px;font-size:13px}
   .row1 b.code{font-size:14px}
   .row1 .sp{flex:1}
@@ -181,7 +195,12 @@ function orderCard(o, isActive) {
     <div class="sub">${esc(o.address)} <button class="copy" data-copy="${esc(o.address)}">نسخ العنوان</button></div>
     <div class="sub">${items}</div>
     ${o.note ? `<div class="sub">ملاحظة: ${esc(o.note)}</div>` : ''}
-    ${isActive ? `<div class="acts"><button class="btn ok" data-deliver="${esc(o.id)}">تم التوصيل</button></div>` : `<div class="sub muted">مش هيتفتح غير بعد ما تخلّص اللي معاك.</div>`}
+    ${isActive ? `<div class="acts"><a class="btn call" href="tel:${esc(o.phone)}">اتصل بالزبون</a><button class="btn ok" data-deliver="${esc(o.id)}">تم التوصيل</button></div>` : `<div class="sub muted">مش هيتفتح غير بعد ما تخلّص اللي معاك.</div>`}
+    ${isActive ? `<div class="chat">
+      <div class="chat-h">شات مع الزبون</div>
+      <div class="chat-list" id="drvChatList"><div class="chat-empty">مفيش رسايل لسه.</div></div>
+      <div class="chat-in"><input id="drvChatIn" placeholder="اكتب رسالة للزبون…" maxlength="500"><button id="drvChatSend">إرسال</button></div>
+    </div>` : ''}
   </div>`;
 }
 
@@ -195,6 +214,46 @@ function renderOrders() {
   $('#viewOrders').innerHTML = html;
   document.querySelectorAll('[data-deliver]').forEach((b) => b.addEventListener('click', () => deliver(b)));
   document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.copy)));
+  if (active.length) bindDriverChat(active[0]);
+}
+
+/* ===== شات الطلب (مندوب ↔ زبون) ===== */
+function drvChatTime(ts) {
+  const d = new Date(ts);
+  return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
+}
+async function loadDriverChat(o) {
+  const list = $('#drvChatList');
+  if (!list) return;
+  const rows = await call('/rest/v1/rpc/driver_msg_list', { method: 'POST', body: { p_order_id: o.id } });
+  if (!$('#drvChatList')) return;
+  if (!Array.isArray(rows) || !rows.length) {
+    $('#drvChatList').innerHTML = '<div class="chat-empty">مفيش رسايل لسه.</div>';
+    return;
+  }
+  $('#drvChatList').innerHTML = rows.map((m) => `
+    <div class="msg ${m.sender === 'driver' ? 'me' : 'them'}">
+      <div class="msg-b">${esc(m.body)}</div>
+      <div class="msg-t">${drvChatTime(m.created_at)}</div>
+    </div>`).join('');
+  $('#drvChatList').scrollTop = $('#drvChatList').scrollHeight;
+}
+async function sendDriverChat(o) {
+  const inp = $('#drvChatIn');
+  if (!inp) return;
+  const body = inp.value.trim();
+  if (!body) return;
+  inp.value = '';
+  const r = await call('/rest/v1/rpc/driver_msg_send', { method: 'POST', body: { p_order_id: o.id, p_body: body } });
+  if (r && r.__err) toast('الرسالة مابعتتش');
+  loadDriverChat(o);
+}
+function bindDriverChat(o) {
+  const b = $('#drvChatSend');
+  if (b) b.addEventListener('click', () => sendDriverChat(o));
+  const i = $('#drvChatIn');
+  if (i) i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendDriverChat(o); } });
+  loadDriverChat(o);
 }
 
 async function copyText(txt) {
