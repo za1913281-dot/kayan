@@ -311,6 +311,27 @@ function productRowHtml(p) {
   </div>`;
 }
 
+/* كارت شبكة (صفحة القسم): صورة فوق + اسم + تقييم + سعر + أضف للسلة */
+function productGridCardHtml(p) {
+  const { avg, count } = ratingOf(p.id);
+  const rate = count
+    ? `<span class="stars">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))}</span><span>${ar(avg)}</span>`
+    : '<span class="gcard-new">جديد</span>';
+  return `<div class="gcard" data-open="${esc(p.id)}">
+    <div class="gcard-img">
+      <img src="${p.img}" alt="${esc(p.name)}" loading="lazy" />
+      ${count ? `<span class="rate-badge"><i>★</i>${ar(avg)}</span>` : ''}
+      ${p.popular ? '<span class="badge-top">الأكثر طلبًا</span>' : ''}
+    </div>
+    <div class="gcard-b">
+      <div class="gcard-name">${esc(p.name)}</div>
+      <div class="gcard-rate">${rate}</div>
+      <div class="gcard-price">${money(p.price)}</div>
+      <button class="add-btn" data-add="${esc(p.id)}">أضف للسلة</button>
+    </div>
+  </div>`;
+}
+
 function searchHtml(q) {
   const s = String(q || '').trim().toLowerCase();
   if (!s) return '';
@@ -372,7 +393,7 @@ function renderCategory() {
         <p class="hint">${ar(items.length)} صنف · دوس على الصنف تشوف تفاصيله</p>
       </div>
     </div>
-    <div class="mlist">${items.map(productRowHtml).join('')}</div>
+    <div class="grid2">${items.map(productGridCardHtml).join('')}</div>
     ${items.length ? '' : '<div class="empty">مفيش أصناف متاحة في القسم ده دلوقتي</div>'}`;
 }
 
