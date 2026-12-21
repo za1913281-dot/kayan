@@ -600,19 +600,37 @@ async function syncOrderStatuses() {
 /* ===== تتبع الطلب ===== */
 /* نفس مصدر بيانات «طلباتي» بالظبط: orders المحلي + syncOrderStatuses من السيرفر */
 const TRACK_STEPS = [
-  { label: 'المحل استلم الطلب', sub: 'بنأكد الطلب والعنوان قبل التحضير', ic: '<path d="M4 5.5h16v13H4z"/><path d="m4 8.5 8 5 8-5"/>' },
+  { label: 'تم استلام الطلب', sub: 'طلبك وصل المحل واتسجل', ic: '<path d="M4 5.5h16v13H4z"/><path d="m4 8.5 8 5 8-5"/>' },
   { label: 'جاري التحضير', sub: 'المطبخ بيجهّز أوردرك دلوقتي', ic: '<path d="M5 20h14"/><path d="M7.5 20v-5.5a4.5 4.5 0 0 1 9 0V20"/>' },
-  { label: 'في الطريق', sub: 'المندوب خد الطلب وبيروحلك', ic: '<path d="M2 6h11v10H2z"/><path d="M13 9h4l3 3v4h-7z"/><circle cx="6.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/>' },
+  { label: 'المندوب خده', sub: 'المندوب استلم الطلب من المحل', ic: '<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>' },
+  { label: 'في الطريق', sub: 'المندوب في الطريق ليك', ic: '<path d="M2 6h11v10H2z"/><path d="M13 9h4l3 3v4h-7z"/><circle cx="6.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/>' },
   { label: 'اتسلّم', sub: 'بالهنا والشفا', ic: '<path d="m4 12.5 5 5L20 6.5"/>' }
 ];
 function orderStage(st) {
-  if (st === 'delivered') return 3;
-  if (st === 'picked' || st === 'assigned') return 2;
+  if (st === 'delivered') return 4;
+  if (st === 'picked') return 3;
+  if (st === 'assigned') return 2;
   if (st === 'accepted') return 1;
   return 0;
 }
 function activeOrder() {
   return orders.find((o) => o.status !== 'delivered' && o.status !== 'cancelled' && o.status !== 'rejected') || null;
+}
+/* كارت المندوب: الاسم والرقم وزرار اتصال tel: — بيظهر لما الطلب يتسند لمندوب */
+function driverCardHtml(o) {
+  if (orderStage(o.status) < 2 || !o.driverName) return '';
+  const ph = String(o.driverPhone || '').replace(/[^0-9+]/g, '');
+  return `<div class="drv-card">
+    <span class="drv-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5.2 20.2a6.8 6.8 0 0 1 13.6 0"/></svg></span>
+    <div class="drv-tx">
+      <div class="drv-n">${esc(o.driverName)}</div>
+      <div class="drv-s">مندوب الطلب${ph ? ' · ' + esc(ph) : ''}</div>
+    </div>
+    ${ph
+      ? `<a class="drv-call" href="tel:${esc(ph)}"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5z"/></svg>اتصل بالمندوب</a>`
+      : `<span class="drv-call off" aria-disabled="true"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5z"/></svg>اتصل بالمندوب</span>`}
+  </div>
+  ${ph ? '' : '<p class="drv-note">رقم المندوب هيظهر هنا لما يبدأ التوصيل.</p>'}`;
 }
 function renderTrack() {
   const page = $('#page-track');
@@ -634,12 +652,13 @@ function renderTrack() {
     <h1>تتبع الطلب</h1>
     <div class="track-hero">
       <div class="track-code">${esc(o.code || '')}</div>
-      <div class="track-when">${esc(when)}${o.driverName ? ' · المندوب: ' + esc(o.driverName) : ''}</div>
+      <div class="track-when">${esc(when)}</div>
       <div class="track-sum">
         <span>${ar(pieces)} ${pieces >= 3 && pieces <= 10 ? 'أصناف' : 'صنف'}</span>
         <span>إجمالي الطلب <b>${money(o.total)}</b></span>
       </div>
     </div>
+    ${driverCardHtml(o)}
     <ol class="tl">${TRACK_STEPS.map((s, i) => `
       <li class="${i < stage ? 'done' : ''}${i === stage ? ' now' : ''}">
         <span class="tl-ic"><svg viewBox="0 0 24 24">${s.ic}</svg></span>
