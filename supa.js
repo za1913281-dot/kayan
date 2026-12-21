@@ -134,13 +134,15 @@ async function supaSaveCustomer(p) {
   if (!p) return null;
   const phone = String(p.phone || '').replace(/[^0-9]/g, '');
   if (phone.length < 8) return null;
-  const row = { phone: phone, name: String(p.name || '').trim() || null, last_seen: new Date().toISOString() };
-  const r = await supaCall('/rest/v1/customers?on_conflict=phone', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: row
-  });
-  return r === null ? null : (r || true);
+  const body = { p_phone: phone, p_name: String(p.name || '').trim() };
+  try {
+    const res = await fetch(SUPA.url + '/rest/v1/rpc/register_customer', {
+      method: 'POST',
+      headers: { apikey: SUPA.key, Authorization: 'Bearer ' + SUPA.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    return res.ok;
+  } catch (e) { return null; }
 }
 
 /* ---------- الأوردرات ---------- */
