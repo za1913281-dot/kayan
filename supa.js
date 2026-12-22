@@ -151,18 +151,29 @@ async function supaSaveCustomer(p) {
 
 /* ---------- الأوردرات ---------- */
 async function supaPlaceOrder(order) {
-  const rows = await supaCall('/rest/v1/rpc/place_order', {
-    method: 'POST',
-    body: {
-      p_name: order.name,
-      p_phone: order.phone,
-      p_address: order.address,
-      p_items: order.items.map((i) => ({ name: i.name, price: i.price, qty: i.qty })),
-      p_total: order.total
+  if (!supaReady()) return null;
+  try {
+    const res = await fetch(SUPA.url + '/rest/v1/rpc/place_order', {
+      method: 'POST',
+      headers: { apikey: SUPA.key, Authorization: 'Bearer ' + SUPA.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_name: order.name,
+        p_phone: order.phone,
+        p_address: order.address,
+        p_items: order.items.map((i) => ({ name: i.name, price: i.price, qty: i.qty })),
+        p_total: order.total
+      })
+    });
+    const txt = await res.text();
+    if (!res.ok) {
+      if (/account_deleted/.test(txt)) return { blocked: true };
+      return null;
     }
-  });
-  if (!Array.isArray(rows) || !rows.length || !rows[0].code) return null;
-  return { code: rows[0].code, status: rows[0].status, createdAt: Date.parse(rows[0].created_at) || Date.now() };
+    let rows = null;
+    try { rows = txt ? JSON.parse(txt) : null; } catch (e) { rows = null; }
+    if (!Array.isArray(rows) || !rows.length || !rows[0].code) return null;
+    return { code: rows[0].code, status: rows[0].status, createdAt: Date.parse(rows[0].created_at) || Date.now() };
+  } catch (e) { return null; }
 }
 
 async function supaTrackOrder(code, phone) {

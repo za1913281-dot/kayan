@@ -529,6 +529,7 @@ function renderCheckout() {
 }
 
 async function placeOrder({ name, phone, addr }) {
+  if (accountBlocked) { toast('حسابك اتحذف — كلّم المطعم'); return; }
   if (STORE && STORE.store && STORE.store.closed) { toast('المحل مقفول دلوقتي — جرّب بعدين'); return; }
   if (!cartLines().length) { toast('السلة فاضية — ضيف صنف الأول'); go('home'); return; }
   const num = 1000 + orders.length + 1;
@@ -546,6 +547,12 @@ async function placeOrder({ name, phone, addr }) {
   if (typeof supaPlaceOrder === 'function' && typeof supaReady === 'function' && supaReady()) {
     try {
       const remote = await supaPlaceOrder(order);
+      if (remote && remote.blocked) {
+        accountBlocked = true;
+        showDeletedScreen();
+        toast('حسابك اتحذف — كلّم المطعم');
+        return;
+      }
       if (remote && remote.code) { order.code = remote.code; order.remote = true; }
     } catch (e) {}
   }
@@ -902,7 +909,6 @@ function profileCardHtml() {
   return `
     ${backBtn()}
     <h1 style="margin-bottom:14px">حسابي</h1>
-    ${accBlockedMsg ? `<div style="background:rgba(228,100,79,.12);border:1px solid rgba(228,100,79,.5);color:#F0A294;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.7;margin-bottom:12px;font-weight:700">${esc(accBlockedMsg)}</div>` : ''}
     <div class="acc-card">
       <button class="avatar-btn" id="editAvatar" aria-label="تعديل">
         ${profile.photo ? `<img src="${profile.photo}" alt="" />` : `<span>${esc(letter)}</span>`}
@@ -1043,7 +1049,7 @@ function renderAccount() {
       supaSaveCustomer(profile).then((r) => {
         if (r && r.noname) { toast('اكتب اسمك الأول عشان بياناتك تتحفظ'); return; }
         if (r && r.blocked) {
-          accBlockedMsg = 'الحساب ده اتحذف، مش ممكن التسجيل بيه تاني. كلّم المطعم.';
+          accBlockedMsg = 'حسابك اتحذف، مش ممكن التسجيل بيه تاني. كلّم المطعم.';
           renderAccount();
           toast(accBlockedMsg);
         }
@@ -1313,13 +1319,31 @@ function showSuspendedScreen() {
     '</div>';
   document.body.appendChild(d);
 }
+function showDeletedScreen() {
+  if (document.getElementById('delScreen')) return;
+  const mail = adminEmail();
+  const d = document.createElement('div');
+  d.id = 'delScreen';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0B0908;display:flex;align-items:center;justify-content:center;padding:22px;text-align:center';
+  d.innerHTML = '<div style="max-width:380px">' +
+    '<div style="font-size:21px;font-weight:900;color:#E4644F;margin-bottom:10px">حسابك اتحذف</div>' +
+    '<div style="font-size:13.5px;line-height:1.9;color:#CDBFAE;margin-bottom:16px">الحساب ده اتشال من عند المطعم، فمش قادر تستخدم التطبيق دلوقتي. لو ده حصل بالغلط أو عايز ترجع، كلّم المطعم.</div>' +
+    '<a href="tel:' + esc(BRAND.phone) + '" style="display:inline-block;background:linear-gradient(180deg,#EBCB63,#D4AF37);color:#1A1408;font-weight:900;text-decoration:none;padding:14px 22px;border-radius:14px;font-size:14px">كلّم المطعم · ' + esc(BRAND.phone) + '</a>' +
+    (mail ? '<div style="margin-top:12px;font-size:12.5px;color:#9A8B7B">أو على الإيميل <b dir="ltr" style="color:#D4AF37">' + esc(mail) + '</b></div>' : '') +
+    '</div>';
+  document.body.appendChild(d);
+}
+let accountBlocked = false;
 async function checkCustomerStatus() {
   const phone = String((profile && profile.phone) || '').replace(/[^0-9]/g, '');
   const name = String((profile && profile.name) || '').trim();
   if (phone.length < 8 || name.length < 2 || typeof supaCall !== 'function') return;
   try {
     const r = await supaCall('/rest/v1/rpc/customer_status', { method: 'POST', body: { p_phone: phone, p_name: name } });
-    if (String(r || '').replace(/"/g, '') === 'suspended') showSuspendedScreen();
+    const st = String(r || '').replace(/"/g, '');
+    if (st === 'deleted') { accountBlocked = true; showDeletedScreen(); }
+    else if (st === 'suspended') { accountBlocked = true; showSuspendedScreen(); }
+    else { accountBlocked = false; }
   } catch (e) {}
 }
 
