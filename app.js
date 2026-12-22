@@ -1034,6 +1034,7 @@ function renderAccount() {
         if (r && r.blocked) {
           accBlockedMsg = 'الحساب ده اتحذف، مش ممكن التسجيل بيه تاني. كلّم المطعم.';
           renderAccount();
+          toast(accBlockedMsg);
         }
       });
     }
