@@ -842,12 +842,18 @@ function admSettingsScreen() {
     ${admHead('الإعدادات', 'home')}
     <div class="ad-note">أي تعديل هنا بيظهر عند الزبون فورًا — التطبيق بيقرا من نفس الجدول.</div>
 
-    <div class="ad-h">هوية المتجر</div>
+    <div class="ad-h">بيانات المحل والتواصل</div>
     <div class="ad-card">
       ${field('اسم المطعم', 'brand.name', brand.name, 'كشري هند')}
       ${field('السطر اللي تحت الاسم', 'brand.tagline', brand.tagline || 'كشري على أصوله · توصيل لكل ديرمواس', 'كشري على أصوله · توصيل لكل ديرمواس')}
       ${field('عنوان المحل', 'brand.address', brand.address || 'شارع الجمهورية، وسط البلد', 'شارع الجمهورية، وسط البلد')}
-      ${field('مواعيد الشغل (نص يظهر للزبون)', 'brand.hours', brand.hours || 'يوميًا من 11 صباحًا لـ 2 بعد نص الليل', 'يوميًا من 11 صباحًا لـ 2 بعد نص الليل')}
+      ${field('رقم التواصل', 'contact.phone', contact.phone || '01005703783', '01005703783')}
+      ${field('الإيميل', 'contact.email', contact.email, 'name@mail.com', 'email')}
+      ${field('نص مواعيد الشغل اللي يظهر للزبون', 'brand.hours', brand.hours || 'يوميًا من 11 صباحًا لـ 2 بعد نص الليل', 'يوميًا من 11 صباحًا لـ 2 بعد نص الليل')}
+    </div>
+
+    <div class="ad-h">المظهر</div>
+    <div class="ad-card">
       ${field('رابط اللوجو', 'brand.logo', brand.logo, 'https://…')}
       ${field('رابط صورة الغلاف', 'brand.cover', brand.cover, 'https://…')}
       ${field('اللون الأساسي', 'brand.color', brand.color, '#D4AF37', 'color')}
@@ -862,7 +868,7 @@ function admSettingsScreen() {
       ${field('توصيل مجاني فوق (ج)', 'delivery.freeOver', del.freeOver, '0', 'number')}
     </div>
 
-    <div class="ad-h">المواعيد</div>
+    <div class="ad-h">ساعات العمل (المحل مقفول ولا فاتح)</div>
     <div class="ad-card">
       <label class="ad-row1" style="gap:8px;align-items:center">
         <span>المتجر مقفول دلوقتي (إيقاف الطلبات)</span>
@@ -881,15 +887,13 @@ function admSettingsScreen() {
       }).join('')}
     </div>
 
-    <div class="ad-h">التواصل</div>
-    <div class="ad-card">
-      ${field('رقم التواصل', 'contact.phone', contact.phone || '01005703783', '01005703783')}
-      ${field('الإيميل', 'contact.email', contact.email, 'name@mail.com', 'email')}
-      <div class="ad-sub">الشات اللي جوه التطبيق شغال من تبويب «الشات».</div>
-    </div>
+    <div class="ad-h">ملاحظة</div>
+    <div class="ad-card"><div class="ad-sub">الشات اللي جوه التطبيق شغال من تبويب «الشات».</div></div>
 
-    <button class="btn" id="admSetSave" style="width:100%;margin-top:6px">حفظ الإعدادات</button>
-    <div class="ad-sub" id="admSetMsg" style="text-align:center;margin-top:8px"></div>`;
+    <div style="position:sticky;bottom:8px;z-index:5;margin-top:10px">
+      <button class="btn" id="admSetSave" style="width:100%;box-shadow:0 8px 24px rgba(0,0,0,.18)">حفظ كل الإعدادات</button>
+      <div class="ad-sub" id="admSetMsg" style="text-align:center;margin-top:8px;background:#fffdf8;border-radius:10px"></div>
+    </div>`;
 }
 
 /* قراءة قيم الفورم وكتابتها */
