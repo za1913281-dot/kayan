@@ -360,6 +360,7 @@ function admOrders() {
           ${o.status === 'accepted' ? `<button class="mini blue" data-adm-act="deliver" data-id="${esc(o.id)}">${admIsShop(o) ? 'تم التوصيل من الإدارة' : 'اتسلّم'}</button>` : ''}
           <button class="mini ghost" data-adm-chat="${esc(o.phone)}">كلّمه</button>
           <button type="button" class="mini ghost" data-adm-print="${esc(o.id)}">طباعة</button>
+          <button type="button" class="mini ghost" data-adm-omsg="${esc(o.id)}" data-adm-omsgcode="${esc(o.code)}">شات الطلب</button>
           ${o.status !== 'delivered' && o.status !== 'rejected' ? `<select class="input ad-in" data-adm-assign="${esc(o.id)}" style="padding:5px 7px;font-size:11.5px">
             <option value="" disabled ${!o.driverId && !admIsShop(o) ? 'selected' : ''}>إسناد التوصيل…</option>
             <option value="admin" ${admIsShop(o) ? 'selected' : ''} ${o.remote && !o.driverId && ['new', 'accepted'].includes(o.status) ? '' : 'disabled'}>الإدارة</option>
