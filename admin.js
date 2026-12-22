@@ -979,8 +979,13 @@ async function admLogAdd(section, what) {
 }
 
 async function admOpenOrderChat(orderId, code) {
+  const sess = (typeof supaSession === 'function') ? supaSession() : null;
   const rows = (typeof supaCall === 'function')
-    ? await supaCall('/rest/v1/rpc/admin_msg_list', { method: 'POST', body: { p_order_id: orderId } })
+    ? await supaCall('/rest/v1/rpc/admin_msg_list', {
+        method: 'POST',
+        headers: sess && sess.access_token ? { Authorization: 'Bearer ' + sess.access_token } : {},
+        body: { p_order_id: orderId }
+      })
     : null;
   const list = Array.isArray(rows) ? rows : [];
   const box = document.createElement('div');
