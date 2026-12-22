@@ -360,9 +360,10 @@ function admOrders() {
           <button class="mini ghost" data-adm-chat="${esc(o.phone)}">كلّمه</button>
           <button type="button" class="mini ghost" data-adm-print="${esc(o.id)}">طباعة</button>
           <button type="button" class="mini ghost" data-adm-omsg="${esc(o.id)}" data-adm-omsgcode="${esc(o.code)}">شات الطلب</button>
+          ${o.status !== 'delivered' && o.status !== 'rejected' ? `
           <button type="button" class="mini ghost" data-adm-st="${esc(o.id)}" data-adm-stv="accepted">بيتحضر</button>
           <button type="button" class="mini ghost" data-adm-st="${esc(o.id)}" data-adm-stv="picked">في الطريق</button>
-          <button type="button" class="mini ghost" data-adm-st="${esc(o.id)}" data-adm-stv="delivered">اتسلّم</button>
+          <button type="button" class="mini ghost" data-adm-st="${esc(o.id)}" data-adm-stv="delivered">اتسلّم</button>` : ''}
           ${o.status !== 'delivered' && o.status !== 'rejected' ? `<select class="input ad-in" data-adm-assign="${esc(o.id)}" style="padding:5px 7px;font-size:11.5px">
             <option value="" disabled ${!o.driverId && !admIsShop(o) ? 'selected' : ''}>إسناد التوصيل…</option>
             <option value="admin" ${admIsShop(o) ? 'selected' : ''} ${o.remote && !o.driverId && ['new', 'accepted'].includes(o.status) ? '' : 'disabled'}>الإدارة</option>
