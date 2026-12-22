@@ -621,16 +621,28 @@ async function admSetCategoryImage(cat, dataUrl) {
 }
 
 /* شاشة تفاصيل الطلب — خط كبير يتقري من بعيد */
+/* الشاشة اللي اتعمل منها فتح التفاصيل — الرجوع يرجّع لنفس المكان */
+let admOrderFrom = 'orders';
+window.addEventListener('popstate', function () {
+  try {
+    if (typeof admScreen !== 'undefined' && admScreen === 'order') {
+      admScreen = admOrderFrom || 'orders';
+      admThread = null;
+      renderAdminApp();
+    }
+  } catch (e) {}
+});
+
 function admOrderDetails(id) {
   const o = admOrdersSource().find((x) => String(x.id) === String(id));
-  if (!o) return `${admHead('تفاصيل الطلب', 'orders')}${admEmpty('الأوردر مش موجود', 'يمكن اتمسح أو اتغيّرت حالته — ارجع لقايمة الطلبات.')}`;
+  if (!o) return `${admHead('تفاصيل الطلب', admOrderFrom || 'orders')}${admEmpty('الأوردر مش موجود', 'يمكن اتمسح أو اتغيّرت حالته — ارجع لقايمة الطلبات.')}`;
   const st = admSt(o.status);
   const when = Number(o.createdAt) ? admTime(Number(o.createdAt)) : 'غير مسجّل';
   const big = 'font-size:20px;font-weight:900;line-height:1.7';
   const lbl = 'font-size:12.5px;font-weight:800;color:#8a7d70;margin-bottom:2px';
   const items = Array.isArray(o.items) ? o.items : [];
   return `
-    ${admHead('تفاصيل الطلب', 'orders')}
+    ${admHead('تفاصيل الطلب', admOrderFrom || 'orders')}
     <div class="ad-card" style="padding:16px">
       <div style="font-size:28px;font-weight:900;line-height:1.4;letter-spacing:.5px">${esc(o.code || '—')}</div>
       <div style="margin-top:8px"><span class="chip ${st.cls}" style="font-size:14px;padding:6px 12px">${st.label}</span></div>
@@ -668,7 +680,7 @@ function admOrderDetails(id) {
       <div style="font-size:19px;font-weight:900;line-height:1.6">${admIsShop(o) ? 'التوصيل على الإدارة' : esc(o.driverName || 'لسه متسندش')}</div>
     </div>
 
-    <button class="btn ghost" data-adm-go="orders" style="width:100%;margin-top:4px">رجوع للطلبات</button>`;
+    <button class="btn ghost" data-adm-orderback style="width:100%;margin-top:4px">رجوع</button>`;
 }
 
 function admProducts() {
@@ -1474,7 +1486,13 @@ function renderAdminApp() {
     }
   }));
   $$('#page-admin [data-adm-order]').forEach((b) => b.addEventListener('click', () => {
+    admOrderFrom = (admScreen && admScreen !== 'order') ? admScreen : 'orders';
     admThread = b.dataset.admOrder; admScreen = 'order'; renderAdminApp();
+    try { history.pushState({ khAdmOrder: 1 }, '', location.href); } catch (e) {}
+  }));
+  $$('#page-admin [data-adm-orderback]').forEach((b) => b.addEventListener('click', () => {
+    admScreen = admOrderFrom || 'orders'; admThread = null; renderAdminApp();
+    try { if (history.state && history.state.khAdmOrder) history.back(); } catch (e) {}
   }));
   $$('#page-admin [data-adm-cust]').forEach((b) => b.addEventListener('click', () => {
     admThread = b.dataset.admCust; admScreen = 'customer'; renderAdminApp();
