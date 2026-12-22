@@ -958,9 +958,16 @@ function admCouponsScreen() {
 }
 
 /* ===== سجل التغييرات ===== */
+let admChanges = [];
 function admLogList() {
-  const arr = admSetGet('changes_log', []);
-  return Array.isArray(arr) ? arr.slice(0, 100) : [];
+  return Array.isArray(admChanges) ? admChanges.slice(0, 100) : [];
+}
+async function admLoadChanges() {
+  if (typeof supaAuthCall !== 'function' || typeof supaSession !== 'function' || !supaSession()) return;
+  try {
+    const r = await supaAuthCall('/rest/v1/rpc/admin_changes_list', { method: 'POST', body: { p_limit: 100 } });
+    if (Array.isArray(r)) admChanges = r;
+  } catch (e) {}
 }
 function admLogScreen() {
   const rows = admLogList();
@@ -969,18 +976,15 @@ function admLogScreen() {
     ${rows.length ? rows.map((r) => `
       <div class="ad-card">
         <div class="ad-row1"><b style="font-size:12.5px">${esc(r.what || '')}</b><span class="ad-sub" style="margin:0">${esc(r.who || '')}</span></div>
-        <div class="ad-sub">${esc(r.section || '')} · ${esc(admTime(Date.parse(r.ts) || 0))}</div>
+        <div class="ad-sub">${esc(r.section || '')} · ${esc(admTime(Date.parse(r.at) || 0))}</div>
       </div>`).join('') : admEmpty('السجل فاضي', 'أول تعديل في الإعدادات أو الأصناف هيتسجل هنا.')}`;
 }
 
 async function admLogAdd(section, what) {
   try {
-    const rows = admLogList();
-    const sess = (typeof supaSession === 'function') ? supaSession() : null;
-    const who = (sess && sess.user && sess.user.email) ? sess.user.email : 'أدمن';
-    const next = [{ ts: new Date().toISOString(), section: section, what: what, who: who }].concat(rows).slice(0, 100);
-    await supaSettingsWrite('changes_log', next);
-    admSet = Object.assign({}, admSet || {}, { changes_log: next });
+    if (typeof supaAuthCall !== 'function') return;
+    await supaAuthCall('/rest/v1/rpc/admin_log_change', { method: 'POST', body: { p_section: section, p_what: what } });
+    await admLoadChanges();
   } catch (e) {}
 }
 
@@ -1299,6 +1303,7 @@ async function admLoadRemote() {
       }
     } catch (e) {}
   }
+  await admLoadChanges();
   if (typeof admLoadProductsRemote === 'function') await admLoadProductsRemote();
   if (route === 'admin') renderAdminApp();
 }
@@ -1365,7 +1370,7 @@ function renderAdminApp() {
   else if (admScreen === 'chat') html = admChatList();
   else if (admScreen === 'thread') html = admThreadView(admThread);
   else if (admScreen === 'settings') html = admSettingsScreen();
-  else if (admScreen === 'log') html = admLogScreen();
+  else if (admScreen === 'log') { admLoadChanges().then(() => { if (admScreen === 'log') renderAdminApp(); }); html = admLogScreen(); }
   else html = admHome();
   page.innerHTML = html;
 
