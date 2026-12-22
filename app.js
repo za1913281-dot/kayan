@@ -713,10 +713,10 @@ async function loadChat(o) {
     </div>`).join('');
   $('#chatList').scrollTop = $('#chatList').scrollHeight;
 }
-async function sendChat(o) {
-  const inp = $('#chatIn');
+async function sendChat(o, inputEl) {
+  const inp = inputEl || document.querySelector('.chat-card #chatIn') || $('#chatIn');
   if (!inp) return;
-  const body = inp.value.trim();
+  const body = String(inp.value || '').trim();
   if (!body) return;
   inp.value = '';
   try {
@@ -1184,7 +1184,12 @@ function closeSheet() { $('#scrim').classList.remove('on'); $('#sheet').classLis
 /* ===== ربط ===== */
 document.addEventListener('click', (e) => {
   const cs = e.target.closest && e.target.closest('#chatSend');
-  if (cs) { const o = activeOrder(); if (o) sendChat(o); return; }
+  if (cs) {
+    const card = cs.closest('.chat-card') || document;
+    const o = activeOrder();
+    if (o) sendChat(o, card.querySelector('#chatIn'));
+    return;
+  }
 
   const cat = e.target.closest('[data-cat]');
   if (cat) { state.cat = cat.dataset.cat; go('category'); return; }
@@ -1364,5 +1369,5 @@ if (document.readyState === 'loading') {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   const t = e.target;
-  if (t && t.id === 'chatIn') { e.preventDefault(); const o = activeOrder(); if (o) sendChat(o); }
+  if (t && t.id === 'chatIn') { e.preventDefault(); const card = (t.closest && t.closest('.chat-card')) || document; const o = activeOrder(); if (o) sendChat(o, card.querySelector('#chatIn')); }
 });
