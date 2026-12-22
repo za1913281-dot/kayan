@@ -19,6 +19,8 @@
   .wrap{padding:14px;max-width:560px;margin:0 auto}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
   .btn.call{background:#1e5aa8;color:#fff;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+  .bigstep{display:block;width:100%;margin-top:10px;padding:16px;border:none;border-radius:14px;background:#c9932b;color:#fff;font-family:inherit;font-size:16px;font-weight:900;box-shadow:0 8px 20px rgba(201,147,43,.3)}
+  .bigstep:active{transform:translateY(1px)}
   .chat{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
   .chat-h{font-size:12.5px;font-weight:800;color:#8a6a1f;margin-bottom:8px}
   .chat-list{max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
@@ -195,7 +197,8 @@ function orderCard(o, isActive) {
     <div class="sub">${esc(o.address)} <button class="copy" data-copy="${esc(o.address)}">نسخ العنوان</button></div>
     <div class="sub">${items}</div>
     ${o.note ? `<div class="sub">ملاحظة: ${esc(o.note)}</div>` : ''}
-    ${isActive ? `<div class="acts"><a class="btn call" href="tel:${esc(o.phone)}">اتصل بالزبون</a><button class="btn ok" data-deliver="${esc(o.id)}">تم التوصيل</button></div>` : `<div class="sub muted">مش هيتفتح غير بعد ما تخلّص اللي معاك.</div>`}
+    ${isActive ? `<div class="acts"><a class="btn call" href="tel:${esc(o.phone)}">اتصل بالزبون</a></div>
+    <button class="bigstep" data-step="${esc(o.id)}" data-cur="${esc(o.status)}">${o.status === 'picked' ? 'اتسلّم للزبون' : 'استلمت الطلب'}</button>` : `<div class="sub muted">مش هيتفتح غير بعد ما تخلّص اللي معاك.</div>`}
     ${isActive ? `<div class="chat">
       <div class="chat-h">شات مع الزبون</div>
       <div class="chat-list" id="drvChatList"><div class="chat-empty">مفيش رسايل لسه.</div></div>
@@ -212,7 +215,7 @@ function renderOrders() {
     ${active.length ? orderCard(active[0], true) : `<div class="card center muted">مفيش أوردر معاك دلوقتي.<br>الأدمن هو اللي بيسند الأوردرات.</div>`}
     ${queue.length ? `<div class="h">في الطابور (${ar(queue.length)})</div>` + queue.map((o) => orderCard(o, false)).join('') : ''}`;
   $('#viewOrders').innerHTML = html;
-  document.querySelectorAll('[data-deliver]').forEach((b) => b.addEventListener('click', () => deliver(b)));
+  document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => stepOrder(b)));
   document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.copy)));
   if (active.length) bindDriverChat(active[0]);
 }
@@ -267,6 +270,18 @@ async function copyText(txt) {
     }
     toast('اتنسخ: ' + t.slice(0, 24));
   } catch (e) { toast('مش قادر أنسخ، اختار الرقم بإيدك'); }
+}
+
+async function stepOrder(btn) {
+  const cur = btn.dataset.cur;
+  const next = cur === 'picked' ? 'delivered' : 'picked';
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = 'بيسجّل…';
+  const r = await call('/rest/v1/rpc/driver_set_status', { method: 'POST', body: { p_order_id: btn.dataset.step, p_status: next } });
+  if (r && r.__err) { btn.disabled = false; btn.textContent = label; toast('مش قادر أحرّك الطلب، جرّب تاني'); return; }
+  toast(next === 'delivered' ? 'اتسلّم ✓' : 'الطلب في الطريق ✓');
+  await refresh();
 }
 
 async function deliver(btn) {

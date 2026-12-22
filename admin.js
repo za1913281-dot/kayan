@@ -361,6 +361,9 @@ function admOrders() {
           <button class="mini ghost" data-adm-chat="${esc(o.phone)}">كلّمه</button>
           <button type="button" class="mini ghost" data-adm-print="${esc(o.id)}">طباعة</button>
           <button type="button" class="mini ghost" data-adm-omsg="${esc(o.id)}" data-adm-omsgcode="${esc(o.code)}">شات الطلب</button>
+          <button type="button" class="mini ghost" data-adm-st="${esc(o.id)}" data-adm-stv="accepted">بيتحضر</button>
+          <button type="button" class="mini ghost" data-adm-st="${esc(o.id)}" data-adm-stv="picked">في الطريق</button>
+          <button type="button" class="mini ghost" data-adm-st="${esc(o.id)}" data-adm-stv="delivered">اتسلّم</button>
           ${o.status !== 'delivered' && o.status !== 'rejected' ? `<select class="input ad-in" data-adm-assign="${esc(o.id)}" style="padding:5px 7px;font-size:11.5px">
             <option value="" disabled ${!o.driverId && !admIsShop(o) ? 'selected' : ''}>إسناد التوصيل…</option>
             <option value="admin" ${admIsShop(o) ? 'selected' : ''} ${o.remote && !o.driverId && ['new', 'accepted'].includes(o.status) ? '' : 'disabled'}>الإدارة</option>
@@ -1555,6 +1558,19 @@ function renderAdminApp() {
     toast(d.active ? 'المندوب رجع نشط' : 'حساب المندوب اتوقف');
   }));
   $$('#page-admin [data-adm-omsg]').forEach((b) => b.addEventListener('click', () => admOpenOrderChat(b.dataset.admOmsg, b.dataset.admOmsgcode)));
+
+  $$('#page-admin [data-adm-st]').forEach((b) => b.addEventListener('click', async () => {
+    const sess = (typeof supaSession === 'function') ? supaSession() : null;
+    const r = await supaCall('/rest/v1/rpc/admin_set_status', {
+      method: 'POST',
+      headers: sess && sess.access_token ? { Authorization: 'Bearer ' + sess.access_token } : {},
+      body: { p_order_id: b.dataset.admSt, p_status: b.dataset.admStv }
+    });
+    if (!r) { toast('مش قادر أحرّك الحالة'); return; }
+    toast('اتغيّرت الحالة ✓');
+    if (typeof admLoadRemote === 'function') admLoadRemote().catch(() => {});
+    renderAdminApp();
+  }));
 
   const setSave = $('#admSetSave');
   if (setSave) setSave.addEventListener('click', () => admSaveSettings());
