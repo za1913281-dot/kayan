@@ -438,7 +438,7 @@ function admConfirm(opts) {
   wrap.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:18px;font-family:Tahoma,system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.28)">'
     + '<div style="font-size:15px;font-weight:800;color:#17130f;margin-bottom:8px">' + esc(opts.title || 'تأكيد') + '</div>'
     + '<div style="font-size:13px;color:#5C4636;line-height:1.9;margin-bottom:16px">' + opts.body + '</div>'
-    + (opts.input ? '<textarea id="admConfirmInput" rows="2" placeholder="' + esc(opts.input.placeholder || '') + '" style="width:100%;box-sizing:border-box;border:1.5px solid #EDE1CD;border-radius:11px;padding:10px;font-family:inherit;font-size:13px;color:#17130f;margin-bottom:14px;resize:vertical">' + esc(opts.input.value || '') + '</textarea>' : '')
+    + (opts.input ? '<textarea id="admConfirmInput" rows="2" placeholder="' + esc(opts.input.placeholder || '') + '" style="width:100%;box-sizing:border-box;background:#fff;border:1.5px solid #EDE1CD;border-radius:11px;padding:10px;font-family:inherit;font-size:13px;color:#17130f;margin-bottom:14px;resize:vertical">' + esc(opts.input.value || '') + '</textarea>' : '')
     + '<div style="display:flex;gap:8px">'
     + '<button type="button" id="admConfirmOk" style="flex:1;background:#B02A2A;color:#fff;font-weight:800;border:0;border-radius:11px;padding:12px;font-family:inherit;font-size:14px">' + esc(opts.ok || 'تأكيد') + '</button>'
     + '<button type="button" id="admConfirmCancel" style="flex:1;background:#fff;color:#17130f;font-weight:800;border:1.5px solid #EDE1CD;border-radius:11px;padding:12px;font-family:inherit;font-size:14px">إلغاء</button>'
