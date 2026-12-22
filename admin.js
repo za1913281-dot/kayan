@@ -900,6 +900,8 @@ function admSettingsScreen() {
 async function admSaveSettings() {
   const page = document.getElementById('page-admin');
   if (!page) return;
+  /* ما ينفعش نحفظ فورم لسه ماحمّلش — كان بيمسح قيم موجودة بقيم فاضية */
+  if (!admSet || admSetBusy) { toast('الإعدادات لسه بتحمّل — استنى لحظة وجرّب تاني'); return; }
   const val = (sel) => { const el = page.querySelector(sel); return el ? el.value.trim() : ''; };
   const chk = (sel) => { const el = page.querySelector(sel); return el ? !!el.checked : false; };
   const brand = {

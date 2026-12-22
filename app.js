@@ -1308,6 +1308,7 @@ function applyStoreSettings() {
     const bn = $('#brandName'); if (bn) bn.textContent = brand.name;
     document.title = brand.name;
   }
+  const del = s.delivery || {};
   /* كل نصوص المتجر بقت من الإعدادات — لو اتغيّرت في اللوحة تظهر فورًا */
   if (brand.tagline) { BRAND.tagline = brand.tagline; const bs = $('#brandSub'); if (bs) bs.textContent = brand.tagline; }
   if (brand.address) { BRAND.address = brand.address; const loc = $('#locText'); if (loc) loc.textContent = 'التوصيل إلى: ' + brand.address; }
@@ -1317,7 +1318,6 @@ function applyStoreSettings() {
   if (del.areas) BRAND.delivery.areas = del.areas;
   if (brand.logo) { const lg = $('#brandLogo'); if (lg) lg.src = brand.logo; }
   if (brand.color) document.documentElement.style.setProperty('--gold', brand.color);
-  const del = s.delivery || {};
   if (del.time) { const dv = $('#delivTime'); if (dv) dv.textContent = del.time; khApplyWelcomeTime(del.time); }
   try { if (typeof route !== 'undefined' && route === 'support') renderSupport(); } catch (e) {}
   const closed = !!(s.store && s.store.closed);
