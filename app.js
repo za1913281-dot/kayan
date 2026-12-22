@@ -1044,40 +1044,41 @@ function renderAccount() {
     const name = $('#accName').value.trim();
     const phone = $('#accPhone').value.trim();
     if (!name) { toast('اكتب اسمك'); $('#accName').focus(); return; }
-    /* الحالة بتتأكد من السيرفر قبل الحفظ: لو الرقم بتاع حساب محذوف أو موقوف، بنقفل التطبيق فورًا */
-    if (typeof supaCall === 'function') {
-      const ph = String(phone).replace(/[^0-9]/g, '');
-      if (ph.length >= 8) {
-        try {
+    const ph = String(phone).replace(/[^0-9]/g, '');
+    /* الرقم بيتفحص من السيرفر الأول: لو بتاع حساب محذوف، شاشة القفل بتظهر فورًا */
+    if (typeof supaSaveCustomer === 'function' && ph.length >= 8) {
+      try {
+        const r = await supaSaveCustomer({ name: name, phone: ph });
+        if (r && r.blocked) {
+          khAccountBlocked = true;
+          let why = '';
+          try {
+            const rr = await supaCall('/rest/v1/rpc/customer_deleted_reason', { method: 'POST', body: { p_phone: ph } });
+            why = String(rr == null ? '' : rr).replace(/^"|"$/g, '').trim();
+          } catch (e) {}
+          showDeletedScreen(why);
+          return;
+        }
+        if (r && r.noname) { toast('اكتب اسمك الأول عشان بياناتك تتحفظ'); return; }
+        if (typeof supaCall === 'function') {
           const st = String(await supaCall('/rest/v1/rpc/customer_status', { method: 'POST', body: { p_phone: ph, p_name: name } }) || '').replace(/"/g, '');
           if (st === 'deleted') {
             khAccountBlocked = true;
-            let why = '';
+            let why2 = '';
             try {
-              const rr = await supaCall('/rest/v1/rpc/customer_deleted_reason', { method: 'POST', body: { p_phone: ph } });
-              why = String(rr == null ? '' : rr).replace(/^"|"$/g, '').trim();
+              const rr2 = await supaCall('/rest/v1/rpc/customer_deleted_reason', { method: 'POST', body: { p_phone: ph } });
+              why2 = String(rr2 == null ? '' : rr2).replace(/^"|"$/g, '').trim();
             } catch (e) {}
-            showDeletedScreen(why);
+            showDeletedScreen(why2);
             return;
           }
           if (st === 'suspended') { khAccountBlocked = true; showSuspendedScreen(); return; }
-        } catch (e) {}
-      }
+        }
+      } catch (e) {}
     }
     profile.name = name;
     profile.phone = phone;
     write(K.profile, profile);
-    /* بنسجّل العميل على السيرفر كمان، عشان يظهر في لوحة الإدارة حتى لو لسه مطلبش */
-    if (typeof supaSaveCustomer === 'function') {
-      supaSaveCustomer(profile).then((r) => {
-        if (r && r.noname) { toast('اكتب اسمك الأول عشان بياناتك تتحفظ'); return; }
-        if (r && r.blocked) {
-          accBlockedMsg = 'حسابك اتحذف، مش ممكن التسجيل بيه تاني. كلّم المطعم.';
-          renderAccount();
-          toast(accBlockedMsg);
-        }
-      });
-    }
     editingProfile = false;
     renderAccount();
     toast('اتحفظ — بياناتك جاهزة');
