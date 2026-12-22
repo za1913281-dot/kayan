@@ -521,6 +521,7 @@ function renderCheckout() {
 }
 
 async function placeOrder({ name, phone, addr }) {
+  if (STORE && STORE.store && STORE.store.closed) { toast('المحل مقفول دلوقتي — جرّب بعدين'); return; }
   if (!cartLines().length) { toast('السلة فاضية — ضيف صنف الأول'); go('home'); return; }
   const num = 1000 + orders.length + 1;
   const order = {
@@ -1201,6 +1202,38 @@ document.addEventListener('click', (e) => {
 $('#scrim').addEventListener('click', closeSheet);
 
 /* ===== إقلاع ===== */
+/* ===== إعدادات المتجر (بتتقرا من جدول settings وبتتطبق فورًا) ===== */
+let STORE = {};
+function applyStoreSettings() {
+  const s = STORE || {};
+  const brand = s.brand || {};
+  if (brand.name) {
+    const bn = $('#brandName'); if (bn) bn.textContent = brand.name;
+    document.title = brand.name;
+  }
+  if (brand.logo) { const lg = $('#brandLogo'); if (lg) lg.src = brand.logo; }
+  if (brand.color) document.documentElement.style.setProperty('--gold', brand.color);
+  const del = s.delivery || {};
+  if (del.time) { const dv = $('#delivTime'); if (dv) dv.textContent = del.time; }
+  const closed = !!(s.store && s.store.closed);
+  document.body.classList.toggle('store-closed', closed);
+  let bar = $('#storeClosedBar');
+  if (closed && !bar) {
+    bar = document.createElement('div');
+    bar.id = 'storeClosedBar';
+    bar.className = 'closed-bar';
+    bar.textContent = 'المحل مقفول دلوقتي — الطلبات هترجع في مواعيد العمل.';
+    const app = document.querySelector('.app');
+    if (app) app.insertBefore(bar, app.firstChild);
+  }
+  if (!closed && bar) bar.remove();
+}
+async function loadStoreSettings() {
+  if (typeof supaSettings !== 'function') return;
+  try { STORE = await supaSettings(); } catch (e) { return; }
+  applyStoreSettings();
+}
+
 function boot() {
   $('#brandLogo').src = IMG.logo;
   $('#brandName').textContent = BRAND.name;
@@ -1276,6 +1309,7 @@ function bindSearch() {
 
 function bootAll() {
   boot();
+  loadStoreSettings();
   bindSearch();
   /* صور المنتجات من IndexedDB — بنرسم تاني بعد ما تجهز */
   if (typeof idbLoadImages === 'function') {

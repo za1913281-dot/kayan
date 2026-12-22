@@ -132,7 +132,10 @@ const ADM_TILES = [
   { id: 'customers', t: 'العملاء', s: 'اللي طلبوا من التطبيق', ic: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21a8 8 0 0 1 16 0' },
   { id: 'drivers', t: 'المناديب', s: 'اللي سجّلوا للتوصيل', ic: 'M3 16V7h11v9 M14 11h4l3 3v2h-7 M6.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3 M17.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3' },
   { id: 'notifs', t: 'إشعارات', s: 'ابعت للمناديب أو العملاء', ic: 'M12 3a5 5 0 0 0-5 5v3l-2 4h14l-2-4V8a5 5 0 0 0-5-5z M10 18a2 2 0 0 0 4 0' },
-  { id: 'chat', t: 'الشات', s: 'رد على كل عميل', ic: 'M21 12a8 8 0 0 1-8 8H8l-4 3v-6.5A8 8 0 0 1 12 4h1a8 8 0 0 1 8 8z' }
+  { id: 'chat', t: 'الشات', s: 'رد على كل عميل', ic: 'M21 12a8 8 0 0 1-8 8H8l-4 3v-6.5A8 8 0 0 1 12 4h1a8 8 0 0 1 8 8z' },
+  { id: 'settings', t: 'الإعدادات', s: 'الهوية · التوصيل · المواعيد', ic: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z' },
+  { id: 'coupons', t: 'أكواد الخصم', s: 'نسبة أو مبلغ', ic: 'M20 12a2 2 0 0 1 2-2V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v3a2 2 0 0 1 0 4v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a2 2 0 0 1-2-2z M9 8v8' },
+  { id: 'log', t: 'سجل التغييرات', s: 'مين غيّر إيه وامتى', ic: 'M12 8v5l3 2 M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z' }
 ];
 
 function admTile(id) { return ADM_TILES.find((t) => t.id === id) || ADM_TILES[0]; }
@@ -777,6 +780,203 @@ function admCustomer(phone) {
       </div>`).join('')}`;
 }
 
+/* ===== الإعدادات ===== */
+let admSet = null;        /* كاش الإعدادات من السيرفر */
+let admSetBusy = false;
+
+const ADM_DAYS = [
+  { k: 'sat', n: 'السبت' }, { k: 'sun', n: 'الأحد' }, { k: 'mon', n: 'الاتنين' },
+  { k: 'tue', n: 'التلات' }, { k: 'wed', n: 'الأربع' }, { k: 'thu', n: 'الخميس' }, { k: 'fri', n: 'الجمعة' }
+];
+
+function admSetGet(key, fallback) {
+  const v = admSet && admSet[key];
+  return (v === undefined || v === null) ? fallback : v;
+}
+
+function admSettingsScreen() {
+  if (!admSet) {
+    if (!admSetBusy && typeof supaSettings === 'function') {
+      admSetBusy = true;
+      supaSettings().then((m) => { admSet = m || {}; admSetBusy = false; if (admScreen === 'settings') renderAdminApp(); }).catch(() => { admSetBusy = false; });
+    }
+    return admHead('الإعدادات', 'home') + '<div class="ad-sub">بيتحمّل…</div>';
+  }
+  const brand = admSetGet('brand', {});
+  const del = admSetGet('delivery', {});
+  const store = admSetGet('store', {});
+  const contact = admSetGet('contact', {});
+  const hours = store.hours || {};
+  const field = (label, path, val, ph, type) => `
+    <div class="field" style="margin-bottom:10px">
+      <label class="label">${esc(label)}</label>
+      <input class="input" data-set="${path}" type="${type || 'text'}" value="${esc(val == null ? '' : val)}" placeholder="${esc(ph || '')}" />
+    </div>`;
+  return `
+    ${admHead('الإعدادات', 'home')}
+    <div class="ad-note">أي تعديل هنا بيظهر عند الزبون فورًا — التطبيق بيقرا من نفس الجدول.</div>
+
+    <div class="ad-h">هوية المتجر</div>
+    <div class="ad-card">
+      ${field('اسم المطعم', 'brand.name', brand.name, 'كشري هند')}
+      ${field('رابط اللوجو', 'brand.logo', brand.logo, 'https://…')}
+      ${field('رابط صورة الغلاف', 'brand.cover', brand.cover, 'https://…')}
+      ${field('اللون الأساسي', 'brand.color', brand.color, '#D4AF37', 'color')}
+    </div>
+
+    <div class="ad-h">التوصيل</div>
+    <div class="ad-card">
+      ${field('نص وقت التوصيل', 'delivery.time', del.time, '٤٥ لـ ٦٠ دقيقة')}
+      ${field('رسوم التوصيل (ج)', 'delivery.fee', del.fee, '0', 'number')}
+      ${field('الحد الأدنى للطلب (ج)', 'delivery.min', del.min, '0', 'number')}
+      ${field('توصيل مجاني فوق (ج)', 'delivery.freeOver', del.freeOver, '0', 'number')}
+    </div>
+
+    <div class="ad-h">المواعيد</div>
+    <div class="ad-card">
+      <label class="ad-row1" style="gap:8px;align-items:center">
+        <span>المتجر مقفول دلوقتي (إيقاف الطلبات)</span>
+        <input type="checkbox" data-set="store.closed" ${store.closed ? 'checked' : ''} style="width:20px;height:20px" />
+      </label>
+      ${ADM_DAYS.map((d) => {
+        const h = hours[d.k] || {};
+        return `<div class="ad-row1" style="gap:6px;align-items:center;margin-top:8px">
+          <label style="display:flex;align-items:center;gap:6px;flex:none">
+            <input type="checkbox" data-set="hours.${d.k}.on" ${h.on === false ? '' : 'checked'} />
+            <span style="font-size:12.5px;font-weight:700">${d.n}</span>
+          </label>
+          <input class="input" data-set="hours.${d.k}.open" value="${esc(h.open || '10:00')}" style="flex:1;padding:7px 8px;font-size:12px" />
+          <input class="input" data-set="hours.${d.k}.close" value="${esc(h.close || '23:00')}" style="flex:1;padding:7px 8px;font-size:12px" />
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="ad-h">التواصل</div>
+    <div class="ad-card">
+      ${field('رقم التواصل', 'contact.phone', contact.phone || '01005703783', '01005703783')}
+      ${field('الإيميل', 'contact.email', contact.email, 'name@mail.com', 'email')}
+      <div class="ad-sub">الشات اللي جوه التطبيق شغال من تبويب «الشات».</div>
+    </div>
+
+    <button class="btn" id="admSetSave" style="width:100%;margin-top:6px">حفظ الإعدادات</button>
+    <div class="ad-sub" id="admSetMsg" style="text-align:center;margin-top:8px"></div>`;
+}
+
+/* قراءة قيم الفورم وكتابتها */
+async function admSaveSettings() {
+  const page = document.getElementById('page-admin');
+  if (!page) return;
+  const val = (sel) => { const el = page.querySelector(sel); return el ? el.value.trim() : ''; };
+  const chk = (sel) => { const el = page.querySelector(sel); return el ? !!el.checked : false; };
+  const brand = {
+    name: val('[data-set="brand.name"]'),
+    logo: val('[data-set="brand.logo"]'),
+    cover: val('[data-set="brand.cover"]'),
+    color: val('[data-set="brand.color"]')
+  };
+  const delivery = {
+    time: val('[data-set="delivery.time"]'),
+    fee: Number(val('[data-set="delivery.fee"]')) || 0,
+    min: Number(val('[data-set="delivery.min"]')) || 0,
+    freeOver: Number(val('[data-set="delivery.freeOver"]')) || 0
+  };
+  const store = { closed: chk('[data-set="store.closed"]'), hours: {} };
+  ADM_DAYS.forEach((d) => {
+    store.hours[d.k] = {
+      on: chk('[data-set="hours.' + d.k + '.on"]'),
+      open: val('[data-set="hours.' + d.k + '.open"]'),
+      close: val('[data-set="hours.' + d.k + '.close"]')
+    };
+  });
+  const contact = { phone: val('[data-set="contact.phone"]'), email: val('[data-set="contact.email"]') };
+
+  const msg = document.getElementById('admSetMsg');
+  if (msg) msg.textContent = 'بيتحفظ…';
+  const results = await Promise.all([
+    supaSettingsWrite('brand', brand),
+    supaSettingsWrite('delivery', delivery),
+    supaSettingsWrite('store', store),
+    supaSettingsWrite('contact', contact)
+  ]);
+  const ok = results.every((r) => r !== null);
+  if (ok) {
+    admSet = Object.assign({}, admSet, { brand, delivery, store, contact });
+    admLogAdd('الإعدادات', 'تعديل الهوية/التوصيل/المواعيد/التواصل');
+  }
+  if (msg) msg.textContent = ok ? 'اتحفظ ✓ وظهر عند الزبون فورًا' : 'مش قادر أحفظ — اتأكد إنك داخل بحساب الأدمن';
+}
+
+/* ===== أكواد الخصم ===== */
+let admCouponsData = null;
+let admCouponsBusy = false;
+
+function admCouponsScreen() {
+  if (!admCouponsData) {
+    if (!admCouponsBusy && typeof supaCoupons === 'function') {
+      admCouponsBusy = true;
+      supaCoupons().then((rows) => { admCouponsData = rows; admCouponsBusy = false; if (admScreen === 'coupons') renderAdminApp(); }).catch(() => { admCouponsBusy = false; });
+    }
+    return admHead('أكواد الخصم', 'home') + '<div class="ad-sub">بيتحمّل…</div>';
+  }
+  const list = admCouponsData;
+  return `
+    ${admHead('أكواد الخصم', 'home')}
+    <div class="ad-card">
+      <div class="field"><label class="label">الكود</label><input class="input" id="cpCode" placeholder="HIND10" /></div>
+      <div class="ad-row1" style="gap:8px">
+        <div class="field" style="flex:1"><label class="label">النوع</label>
+          <select class="input" id="cpKind"><option value="percent">نسبة %</option><option value="amount">مبلغ ج</option></select>
+        </div>
+        <div class="field" style="flex:1"><label class="label">القيمة</label><input class="input" id="cpValue" type="number" placeholder="10" /></div>
+      </div>
+      <div class="ad-row1" style="gap:8px">
+        <div class="field" style="flex:1"><label class="label">حد أدنى (ج)</label><input class="input" id="cpMin" type="number" placeholder="0" /></div>
+        <div class="field" style="flex:1"><label class="label">ينتهي في</label><input class="input" id="cpExp" type="date" /></div>
+      </div>
+      <button class="btn" id="cpAdd" style="width:100%">إضافة الكود</button>
+    </div>
+    ${list.length ? list.map((c) => `
+      <div class="ad-card">
+        <div class="ad-row1">
+          <b dir="ltr">${esc(c.code)}</b>
+          <span class="chip ${c.active ? 'delivered' : 'rejected'}">${c.active ? 'شغّال' : 'موقوف'}</span>
+          <b style="margin-inline-start:auto">${c.kind === 'percent' ? ar(c.value) + '%' : money(c.value)}</b>
+        </div>
+        <div class="ad-sub">حد أدنى ${money(c.min_total || 0)}${c.expires_at ? ' · ينتهي ' + esc(String(c.expires_at).slice(0, 10)) : ''}</div>
+        <div class="ad-actions">
+          <button class="mini ghost" data-cp-toggle="${esc(c.id)}" data-cp-active="${c.active ? '1' : '0'}">${c.active ? 'إيقاف' : 'تشغيل'}</button>
+          <button class="mini bad" data-cp-del="${esc(c.id)}">حذف</button>
+        </div>
+      </div>`).join('') : admEmpty('مفيش أكواد لسه', 'أضف أول كود من الفورم فوق.')}`;
+}
+
+/* ===== سجل التغييرات ===== */
+function admLogList() {
+  const arr = admSetGet('changes_log', []);
+  return Array.isArray(arr) ? arr.slice(0, 100) : [];
+}
+function admLogScreen() {
+  const rows = admLogList();
+  return `
+    ${admHead('سجل التغييرات', 'home')}
+    ${rows.length ? rows.map((r) => `
+      <div class="ad-card">
+        <div class="ad-row1"><b style="font-size:12.5px">${esc(r.what || '')}</b><span class="ad-sub" style="margin:0">${esc(r.who || '')}</span></div>
+        <div class="ad-sub">${esc(r.section || '')} · ${esc(admTime(Date.parse(r.ts) || 0))}</div>
+      </div>`).join('') : admEmpty('السجل فاضي', 'أول تعديل في الإعدادات أو الأصناف هيتسجل هنا.')}`;
+}
+
+async function admLogAdd(section, what) {
+  try {
+    const rows = admLogList();
+    const sess = (typeof supaSession === 'function') ? supaSession() : null;
+    const who = (sess && sess.user && sess.user.email) ? sess.user.email : 'أدمن';
+    const next = [{ ts: new Date().toISOString(), section: section, what: what, who: who }].concat(rows).slice(0, 100);
+    await supaSettingsWrite('changes_log', next);
+    admSet = Object.assign({}, admSet || {}, { changes_log: next });
+  } catch (e) {}
+}
+
 async function admOpenOrderChat(orderId, code) {
   const rows = (typeof supaCall === 'function')
     ? await supaCall('/rest/v1/rpc/admin_msg_list', { method: 'POST', body: { p_order_id: orderId } })
@@ -1118,6 +1318,9 @@ function renderAdminApp() {
   else if (admScreen === 'notifs') html = admNotifsScreen();
   else if (admScreen === 'chat') html = admChatList();
   else if (admScreen === 'thread') html = admThreadView(admThread);
+  else if (admScreen === 'settings') html = admSettingsScreen();
+  else if (admScreen === 'coupons') html = admCouponsScreen();
+  else if (admScreen === 'log') html = admLogScreen();
   else html = admHome();
   page.innerHTML = html;
 
@@ -1346,6 +1549,44 @@ function renderAdminApp() {
     toast(d.active ? 'المندوب رجع نشط' : 'حساب المندوب اتوقف');
   }));
   $$('#page-admin [data-adm-omsg]').forEach((b) => b.addEventListener('click', () => admOpenOrderChat(b.dataset.admOmsg, b.dataset.admOmsgcode)));
+
+  const setSave = $('#admSetSave');
+  if (setSave) setSave.addEventListener('click', () => admSaveSettings());
+
+  const cpAdd = $('#cpAdd');
+  if (cpAdd) cpAdd.addEventListener('click', async () => {
+    const code = ($('#cpCode').value || '').trim().toUpperCase();
+    const kind = $('#cpKind').value;
+    const value = Number($('#cpValue').value);
+    const min = Number($('#cpMin').value) || 0;
+    const exp = ($('#cpExp').value || '').trim();
+    if (!code || !value) { toast('اكتب الكود والقيمة'); return; }
+    const row = { code: code, kind: kind, value: value, min_total: min, active: true };
+    if (exp) row.expires_at = exp + 'T23:59:59Z';
+    const r = await supaCouponSave(row);
+    if (!r) { toast('مش قادر أضيف الكود'); return; }
+    admCouponsData = null;
+    admLogAdd('أكواد الخصم', 'إضافة كود ' + code);
+    renderAdminApp();
+  });
+
+  $$('#page-admin [data-cp-toggle]').forEach((b) => b.addEventListener('click', async () => {
+    const id = b.dataset.cpToggle;
+    const next = b.dataset.cpActive !== '1';
+    const r = await supaCouponToggle(id, next);
+    if (!r) { toast('مش قادر أغيّر الكود'); return; }
+    admCouponsData = null;
+    admLogAdd('أكواد الخصم', (next ? 'تشغيل' : 'إيقاف') + ' كود');
+    renderAdminApp();
+  }));
+
+  $$('#page-admin [data-cp-del]').forEach((b) => b.addEventListener('click', async () => {
+    const r = await supaCouponDelete(b.dataset.cpDel);
+    if (!r) { toast('مش قادر أحذف الكود'); return; }
+    admCouponsData = null;
+    admLogAdd('أكواد الخصم', 'حذف كود');
+    renderAdminApp();
+  }));
   $$('#page-admin [data-adm-deldrv]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.admDeldrv;
     const nm = b.dataset.admDeldrvname || 'المندوب';

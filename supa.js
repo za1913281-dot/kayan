@@ -216,6 +216,63 @@ if (typeof window !== 'undefined' && supaReady()) {
   window.addEventListener('focus', function () { supaSyncProducts(); });
 }
 
+/* ---------- الإعدادات (جدول settings) ---------- */
+async function supaSettings() {
+  const rows = await supaCall('/rest/v1/settings?select=key,value');
+  const map = {};
+  (Array.isArray(rows) ? rows : []).forEach((r) => { if (r && r.key) map[r.key] = r.value; });
+  return map;
+}
+
+/* الكتابة بتحتاج توكن الأدمن — بنستخدمه من السيشن المحفوظة */
+async function supaSettingsWrite(key, value) {
+  const sess = (typeof supaSession === 'function') ? supaSession() : null;
+  if (!sess || !sess.access_token) return null;
+  return supaCall('/rest/v1/settings?on_conflict=key', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + sess.access_token,
+      Prefer: 'resolution=merge-duplicates,return=representation'
+    },
+    body: [{ key: key, value: value, updated_at: new Date().toISOString() }]
+  });
+}
+
+/* ---------- أكواد الخصم ---------- */
+async function supaCoupons() {
+  const rows = await supaCall('/rest/v1/coupons?select=*&order=created_at.desc');
+  return Array.isArray(rows) ? rows : [];
+}
+async function supaCouponSave(row) {
+  const sess = (typeof supaSession === 'function') ? supaSession() : null;
+  if (!sess || !sess.access_token) return null;
+  return supaCall('/rest/v1/coupons?on_conflict=code', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + sess.access_token,
+      Prefer: 'resolution=merge-duplicates,return=representation'
+    },
+    body: [row]
+  });
+}
+async function supaCouponToggle(id, active) {
+  const sess = (typeof supaSession === 'function') ? supaSession() : null;
+  if (!sess || !sess.access_token) return null;
+  return supaCall('/rest/v1/coupons?id=eq.' + encodeURIComponent(id), {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + sess.access_token, Prefer: 'return=representation' },
+    body: { active: active }
+  });
+}
+async function supaCouponDelete(id) {
+  const sess = (typeof supaSession === 'function') ? supaSession() : null;
+  if (!sess || !sess.access_token) return null;
+  return supaCall('/rest/v1/coupons?id=eq.' + encodeURIComponent(id), {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer ' + sess.access_token }
+  });
+}
+
 /* ---------- دخول الأدمن (Supabase Auth) ---------- */
 const SUPA_SESSION_KEY = 'kh_admin_session';
 
