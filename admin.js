@@ -131,6 +131,7 @@ const ADM_TILES = [
   { id: 'products', t: 'المنتجات والأسعار', s: 'اسم · سعر · صورة', ic: 'M4 7h16v13H4z M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' },
   { id: 'customers', t: 'العملاء', s: 'اللي طلبوا من التطبيق', ic: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21a8 8 0 0 1 16 0' },
   { id: 'drivers', t: 'المناديب', s: 'اللي سجّلوا للتوصيل', ic: 'M3 16V7h11v9 M14 11h4l3 3v2h-7 M6.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3 M17.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3' },
+  { id: 'archived', t: 'الحسابات المحذوفة', s: 'استرجاع عميل أو مندوب', ic: 'M4 7h16 M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2 M6 7l1 13h10l1-13 M12 11v5 M9.6 13.4 12 11l2.4 2.4' },
   { id: 'notifs', t: 'إشعارات', s: 'ابعت للمناديب أو العملاء', ic: 'M12 3a5 5 0 0 0-5 5v3l-2 4h14l-2-4V8a5 5 0 0 0-5-5z M10 18a2 2 0 0 0 4 0' },
   { id: 'chat', t: 'الشات', s: 'رد على كل عميل', ic: 'M21 12a8 8 0 0 1-8 8H8l-4 3v-6.5A8 8 0 0 1 12 4h1a8 8 0 0 1 8 8z' },
   { id: 'settings', t: 'الإعدادات', s: 'الهوية · التوصيل · المواعيد', ic: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z' },
@@ -1010,6 +1011,60 @@ async function admLoadChanges() {
     if (Array.isArray(r)) admChanges = r;
   } catch (e) {}
 }
+/* ===== الحسابات المحذوفة (استرجاع) ===== */
+let admArchData = { customers: null, drivers: null, busy: false };
+
+async function admLoadArchived(force) {
+  if (admArchData.busy) return;
+  if (!force && admArchData.customers && admArchData.drivers) return;
+  if (typeof supaSession !== 'function' || !supaSession()) return;
+  admArchData.busy = true;
+  try {
+    const [c, d] = await Promise.all([
+      (typeof supaArchivedCustomersList === 'function') ? supaArchivedCustomersList() : null,
+      (typeof supaArchivedDriversList === 'function') ? supaArchivedDriversList() : null
+    ]);
+    if (Array.isArray(c)) admArchData.customers = c;
+    if (Array.isArray(d)) admArchData.drivers = d;
+  } catch (e) {}
+  admArchData.busy = false;
+}
+
+function admArchivedScreen() {
+  const cust = admArchData.customers;
+  const drv = admArchData.drivers;
+  const loading = (cust === null || drv === null);
+  const cRows = Array.isArray(cust) ? cust : [];
+  const dRows = Array.isArray(drv) ? drv : [];
+  return `
+    ${admHead('الحسابات المحذوفة', 'home')}
+    <div class="ad-note">أي حساب بيتحذف من اللوحة بيتحفظ هنا. الاسترجاع بيرجّع الحساب يشتغل على طول — العميل تطبيقه يفتح، والمندوب يدخل بحسابه.</div>
+    <div class="ad-card">
+      <div class="ad-row1"><b>العملاء المحذوفين</b><span class="chip" style="margin-inline-start:auto">${loading ? '…' : ar(cRows.length)}</span></div>
+    </div>
+    ${loading ? '' : (cRows.length ? cRows.map((c) => `
+      <div class="ad-card">
+        <div class="ad-row1"><b>${esc(c.name || 'عميل')}</b><span class="ad-sub" style="margin:0">${esc(c.archived_at ? admTime(Date.parse(c.archived_at) || 0) : '')}</span></div>
+        <div class="ad-sub" dir="ltr" style="text-align:start">${esc(c.phone || '')}</div>
+        <div class="ad-sub">${ar(Number(c.orders_count) || 0)} أوردر قبل الحذف${c.archived_by ? ' · اتحذف بواسطة ' + esc(c.archived_by) : ''}</div>
+        <div class="ad-actions">
+          <button class="mini ok" data-adm-rcust="${esc(c.phone || '')}" data-adm-rcustname="${esc(c.name || '')}">استرجاع</button>
+        </div>
+      </div>`).join('') : admEmpty('مفيش عملاء محذوفين', 'لو حذفت عميل من شاشة العملاء، هيظهر هنا وتقدر ترجّعه.'))}
+    <div class="ad-card" style="margin-top:14px">
+      <div class="ad-row1"><b>المناديب المحذوفين</b><span class="chip" style="margin-inline-start:auto">${loading ? '…' : ar(dRows.length)}</span></div>
+    </div>
+    ${loading ? '' : (dRows.length ? dRows.map((d) => `
+      <div class="ad-card">
+        <div class="ad-row1"><b>${esc(d.name || 'مندوب')}</b><span class="ad-sub" style="margin:0">${esc(d.archived_at ? admTime(Date.parse(d.archived_at) || 0) : '')}</span></div>
+        <div class="ad-sub" dir="ltr" style="text-align:start">${esc(d.phone || '')}</div>
+        <div class="ad-sub" dir="ltr" style="text-align:start">${esc(d.email || '')}</div>
+        <div class="ad-actions">
+          <button class="mini ok" data-adm-rdrv="${esc(d.id || '')}" data-adm-rdrvname="${esc(d.name || '')}">استرجاع</button>
+        </div>
+      </div>`).join('') : admEmpty('مفيش مناديب محذوفين', 'لو حذفت مندوب من شاشة المناديب، هيظهر هنا وتقدر ترجّعه.'))}`;
+}
+
 function admLogScreen() {
   const rows = admLogList();
   return `
@@ -1411,6 +1466,7 @@ function renderAdminApp() {
   else if (admScreen === 'chat') html = admChatList();
   else if (admScreen === 'thread') html = admThreadView(admThread);
   else if (admScreen === 'settings') html = admSettingsScreen();
+  else if (admScreen === 'archived') { admLoadArchived(true).then(() => { if (admScreen === 'archived') renderAdminApp(); }); html = admArchivedScreen(); }
   else if (admScreen === 'log') { admLoadChanges().then(() => { if (admScreen === 'log') renderAdminApp(); }); html = admLogScreen(); }
   else if (admScreen === 'faq') { admLoadFaq().then(() => { if (admScreen === 'faq') renderAdminApp(); }); html = admFaqScreen(); }
   else html = admHome();
@@ -1825,6 +1881,44 @@ function renderAdminApp() {
     toast(now ? 'حساب العميل رجع نشط' : 'حساب العميل اتوقف');
   }));
 
+  $$('#page-admin [data-adm-rcust]').forEach((b) => b.addEventListener('click', () => {
+    const phone = b.dataset.admRcust;
+    const nm = b.dataset.admRcustname || phone;
+    admConfirm({
+      title: 'تأكيد استرجاع الحساب',
+      body: 'هيتم استرجاع «' + esc(nm) + '» (' + esc(phone) + ').<br>الحساب هيرجع في قايمة العملاء، وتطبيق العميل هيفتح عادي على طول.',
+      ok: 'استرجاع',
+      onOk: async () => {
+        if (typeof supaRestoreCustomer !== 'function') { toast('مش قادر أسترجع الحساب'); return; }
+        const r = await supaRestoreCustomer(phone);
+        if (!r || !r.ok) { toast(r && r.error === 'not_found' ? 'الحساب مش موجود في المحذوفين' : 'مش قادر أسترجع الحساب — جرّب تاني'); return; }
+        admArchData.customers = null;
+        await admLoadArchived(true);
+        try { await admLoadRemote(); } catch (e) {}
+        renderAdminApp();
+        toast('تم استرجاع حساب «' + (r.name || nm) + '»');
+      }
+    });
+  }));
+  $$('#page-admin [data-adm-rdrv]').forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.admRdrv;
+    const nm = b.dataset.admRdrvname || 'المندوب';
+    admConfirm({
+      title: 'تأكيد استرجاع المندوب',
+      body: 'هيتم استرجاع «' + esc(nm) + '».<br>هيرجع في قايمة المناديب ويقدر يدخل بحسابه تاني.',
+      ok: 'استرجاع',
+      onOk: async () => {
+        if (typeof supaRestoreDriver !== 'function') { toast('مش قادر أسترجع المندوب'); return; }
+        const r = await supaRestoreDriver(id);
+        if (!r || !r.ok) { toast(r && r.error === 'not_found' ? 'المندوب مش موجود في المحذوفين' : 'مش قادر أسترجع المندوب — جرّب تاني'); return; }
+        admArchData.drivers = null;
+        await admLoadArchived(true);
+        try { await admLoadRemote(); } catch (e) {}
+        renderAdminApp();
+        toast('تم استرجاع المندوب «' + (r.name || nm) + '»');
+      }
+    });
+  }));
   $$('#page-admin [data-adm-delcust]').forEach((b) => b.addEventListener('click', () => {
     const phone = b.dataset.admDelcust;
     const nm = b.dataset.admDelcustname || phone;

@@ -472,6 +472,22 @@ async function supaArchivedCustomers() {
   const rows = await supaAuthCall('/rest/v1/archived_customers?select=phone,name,orders_count&order=archived_at.desc&limit=1000');
   return Array.isArray(rows) ? rows : null;
 }
+async function supaArchivedCustomersList() {
+  const rows = await supaAuthCall('/rest/v1/rpc/admin_archived_customers', { method: 'POST', body: {} });
+  return Array.isArray(rows) ? rows : null;
+}
+async function supaRestoreCustomer(phone) {
+  const r = await supaAuthCall('/rest/v1/rpc/admin_restore_customer', { method: 'POST', body: { p_phone: String(phone || '') } });
+  return r || null;
+}
+async function supaArchivedDriversList() {
+  const rows = await supaAuthCall('/rest/v1/rpc/admin_archived_drivers', { method: 'POST', body: {} });
+  return Array.isArray(rows) ? rows : null;
+}
+async function supaRestoreDriver(driverId) {
+  const r = await supaAuthCall('/rest/v1/rpc/admin_restore_driver', { method: 'POST', body: { p_driver: driverId } });
+  return r || null;
+}
 async function supaArchiveCustomer(phone, name, count) {
   const r = await supaAuthCall('/rest/v1/archived_customers', {
     method: 'POST',
