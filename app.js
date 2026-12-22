@@ -1027,7 +1027,11 @@ function renderAccount() {
     profile.phone = phone;
     write(K.profile, profile);
     /* بنسجّل العميل على السيرفر كمان، عشان يظهر في لوحة الإدارة حتى لو لسه مطلبش */
-    if (typeof supaSaveCustomer === 'function') supaSaveCustomer(profile);
+    if (typeof supaSaveCustomer === 'function') {
+      supaSaveCustomer(profile).then((r) => {
+        if (r && r.blocked) toast('الحساب ده اتحذف، مش ممكن التسجيل بيه تاني. كلّم المطعم.');
+      });
+    }
     editingProfile = false;
     renderAccount();
     toast('اتحفظ — بياناتك جاهزة');

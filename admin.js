@@ -1661,10 +1661,10 @@ function renderAdminApp() {
     const nm = b.dataset.admDelcustname || phone;
     const cnt = Number(b.dataset.admDelcustn || 0);
     admConfirm({
-      title: 'تأكيد حذف العميل',
+      title: 'تأكيد حذف العميل — مش هينفع يسجل تاني',
       body: 'هل ترغب في تأكيد حذف «' + esc(nm) + '»؟<br>' + (cnt
         ? '<b style="color:#B8860B">عنده ' + ar(cnt) + ' أوردر — هيتأرشف ومش هيتمسح</b><br>أوردراته هتفضل في التقارير والحسابات، وهيتشال من قايمة العملاء.'
-        : '<b style="color:#B02A2A">هيتشال من قايمة العملاء نهائي</b>'),
+        : '<b style="color:#B02A2A">هيتشال من قايمة العملاء نهائي</b>') + '<br><b style="color:#B02A2A">مش هينفع العميل ده يسجل تاني بنفس الرقم.</b>',
       ok: 'تأكيد',
       onOk: async () => {
         const r = await supaArchiveCustomer(phone, nm, cnt);

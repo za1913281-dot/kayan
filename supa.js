@@ -141,7 +141,10 @@ async function supaSaveCustomer(p) {
       headers: { apikey: SUPA.key, Authorization: 'Bearer ' + SUPA.key, 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-    return res.ok;
+    const txt = (await res.text()).trim().replace(/^"|"$/g, '');
+    if (!res.ok) return null;
+    if (txt === 'blocked') return { blocked: true };
+    return { ok: true };
   } catch (e) { return null; }
 }
 
