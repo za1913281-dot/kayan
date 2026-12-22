@@ -1137,7 +1137,6 @@ function admDriverPage(driverId) {
       </div>
       <div class="ad-actions">
         <button class="mini ${d.active === false ? 'ok' : 'bad'}" data-adm-susp="${esc(d.id)}">${d.active === false ? 'تنشيط الحساب' : 'إيقاف الحساب'}</button>
-        <button class="mini ghost" data-adm-pw="${esc(d.id)}" data-adm-pwmail="${esc(d.email || '')}">تعيين باسورد</button>
       </div>
     </div>
     <div class="ad-stats">
@@ -1258,6 +1257,25 @@ async function admLoadRemote() {
       ac.forEach((x) => { if (x && x.phone) map[String(x.phone)] = 1; });
       admArchivedCust = map;
     }
+  }
+  if (typeof supaAdminDrivers === 'function' && typeof supaSession === 'function' && supaSession()) {
+    try {
+      const srv = await supaAdminDrivers();
+      if (Array.isArray(srv)) {
+        const local = admDriversList();
+        const byPhone = {};
+        srv.forEach((r) => { if (r && r.phone) byPhone[String(r.phone).replace(/[^0-9]/g, '')] = r; });
+        const kept = local.filter((d) => byPhone[String(d.phone || '').replace(/[^0-9]/g, '')]);
+        const seen = {};
+        kept.forEach((d) => { seen[String(d.phone || '').replace(/[^0-9]/g, '')] = 1; });
+        srv.forEach((r) => {
+          const ph = String(r.phone || '').replace(/[^0-9]/g, '');
+          if (!ph || seen[ph]) return;
+          kept.push({ id: r.id, name: r.name || '', phone: ph, email: r.email || '', active: r.suspended !== true });
+        });
+        if (JSON.stringify(kept) !== JSON.stringify(local)) admWrite(ADM_DRIVERS_KEY, kept);
+      }
+    } catch (e) {}
   }
   if (typeof admLoadProductsRemote === 'function') await admLoadProductsRemote();
   if (route === 'admin') renderAdminApp();
@@ -1554,22 +1572,6 @@ function renderAdminApp() {
     toast(d.active ? 'المندوب رجع نشط' : 'حساب المندوب اتوقف');
   }));
   $$('#page-admin [data-adm-omsg]').forEach((b) => b.addEventListener('click', () => admOpenOrderChat(b.dataset.admOmsg, b.dataset.admOmsgcode)));
-
-  $$('#page-admin [data-adm-pw]').forEach((b) => b.addEventListener('click', async () => {
-    const pw = window.prompt('باسورد جديد للمندوب (٨ حروف على الأقل):');
-    if (!pw) return;
-    if (pw.length < 8) { toast('الباسورد قصير — ٨ حروف على الأقل'); return; }
-    const mail = (b.dataset.admPwmail || '').trim().toLowerCase();
-    if (!mail) { toast('المندوب ده ملوش إيميل — اعمله إيميل الأول'); return; }
-    const rows = await supaAuthCall('/rest/v1/drivers?select=id&email=eq.' + encodeURIComponent(mail), { method: 'GET' });
-    const realId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
-    if (!realId) { toast('مش لاقي حساب المندوب على السيرفر'); return; }
-    const r = await supaAuthCall('/rest/v1/rpc/admin_reset_driver_password', {
-      method: 'POST',
-      body: { p_driver: realId, p_password: pw }
-    });
-    toast(r ? 'الباسورد اتغيّر ✓' : 'مش قادر أغيّر الباسورد');
-  }));
 
   $$('#page-admin [data-adm-st]').forEach((b) => b.addEventListener('click', async () => {
     const sess = (typeof supaSession === 'function') ? supaSession() : null;
