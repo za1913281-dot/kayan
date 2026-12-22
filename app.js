@@ -1299,6 +1299,7 @@ function khApplyWelcomeTime(raw) {
   const badge = b.parentElement;
   if (!txt) { b.textContent = ''; if (badge) badge.style.display = 'none'; return; }
   if (badge) badge.style.display = '';
+  b.setAttribute('dir', 'ltr');   /* الأرقام اللاتينية في سياق عربي بتتقلب — نثبتها */
   b.textContent = txt;
 }
 function applyStoreSettings() {
