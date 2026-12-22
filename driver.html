@@ -116,6 +116,8 @@
   </section>
 </div>
 
+<div id="daySheet" class="hide" style="position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;padding:0 0 90px"></div>
+
 <div class="tabbar hide" id="tabs">
   <button id="tabOrders" class="on">
     <svg viewBox="0 0 24 24"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="19" r="1.6"/><circle cx="18" cy="19" r="1.6"/></svg>
@@ -327,6 +329,138 @@ function renderNotifs() {
   renderNotifBadge();
 }
 
+/* ===== سجل الطلبات المسلّمة (اليوم / الأسبوع / الشهر) ===== */
+const HIST_TZ = 'Africa/Cairo';
+let delivHist = null;
+let delivHistBusy = false;
+
+function histDayKey(d) {
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: HIST_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); }
+  catch (e) { return String(d).slice(0, 10); }
+}
+function histDayLabel(d) {
+  try { return new Intl.DateTimeFormat('ar-EG', { timeZone: HIST_TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d); }
+  catch (e) { return ''; }
+}
+function histDayShort(d) {
+  try { return new Intl.DateTimeFormat('ar-EG', { timeZone: HIST_TZ, day: 'numeric', month: 'long' }).format(d); }
+  catch (e) { return ''; }
+}
+function histTime(d) {
+  try { return new Intl.DateTimeFormat('ar-EG', { timeZone: HIST_TZ, hour: 'numeric', minute: '2-digit' }).format(d); }
+  catch (e) { return ''; }
+}
+function histMoney(n) { return ar(Number(n) || 0) + ' ج'; }
+
+async function loadDeliveredHistory(force) {
+  if (delivHistBusy) return delivHist;
+  if (!force && Array.isArray(delivHist)) return delivHist;
+  delivHistBusy = true;
+  const rows = await call('/rest/v1/rpc/driver_delivered_history', { method: 'POST', body: { p_limit: 500 } });
+  delivHistBusy = false;
+  delivHist = Array.isArray(rows) ? rows.filter((r) => r && r.delivered_at) : [];
+  return delivHist;
+}
+
+function histGroups() {
+  const map = {};
+  (delivHist || []).forEach((r) => {
+    const d = new Date(r.delivered_at);
+    if (isNaN(d.getTime())) return;
+    const k = histDayKey(d);
+    if (!map[k]) map[k] = { key: k, date: d, rows: [] };
+    map[k].rows.push(r);
+  });
+  return Object.keys(map).sort((a, b) => (a < b ? 1 : -1)).map((k) => map[k]);
+}
+
+function histSummary() {
+  const now = new Date();
+  const todayKey = histDayKey(now);
+  const monthKey = todayKey.slice(0, 7);
+  const weekStart = new Date(now.getTime() - 6 * 86400000);
+  const weekKeys = {};
+  for (let i = 0; i < 7; i++) { weekKeys[histDayKey(new Date(weekStart.getTime() + i * 86400000))] = 1; }
+  let today = 0, week = 0, month = 0;
+  (delivHist || []).forEach((r) => {
+    const d = new Date(r.delivered_at);
+    if (isNaN(d.getTime())) return;
+    const k = histDayKey(d);
+    if (k === todayKey) today += 1;
+    if (weekKeys[k]) week += 1;
+    if (k.slice(0, 7) === monthKey) month += 1;
+  });
+  return { today, week, month, total: (delivHist || []).length };
+}
+
+function renderHist() {
+  const box = document.getElementById('histBox');
+  if (!box) return;
+  if (delivHist === null) { box.innerHTML = '<div class="card"><div class="sub">بنجيب طلباتك المسلّمة…</div></div>'; return; }
+  const rows = delivHist;
+  if (!rows.length) {
+    box.innerHTML = `<div class="card" style="text-align:center;padding:22px 16px">
+      <div style="font-size:34px;line-height:1">📦</div>
+      <div style="font-size:15px;font-weight:800;margin-top:8px">لسه مسلّمتش أي أوردر</div>
+      <div class="sub" style="margin-top:6px;line-height:1.7">أول ما تسلّم أوردر، هيظهر هنا ومقدر تعرف كل يوم سلّمت فيه كام طلب.</div>
+    </div>`;
+    return;
+  }
+  const sm = histSummary();
+  const groups = histGroups();
+  box.innerHTML = `
+    <div class="h" style="font-size:13px;font-weight:800;color:#8a6a1f;margin:16px 2px 8px">الطلبات المسلّمة</div>
+    <div class="card" style="padding:12px">
+      <div class="stat" style="display:flex;gap:8px;text-align:center">
+        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:10px 6px"><b style="display:block;font-size:20px;color:var(--gold)">${ar(sm.today)}</b><span style="font-size:11px;color:var(--muted)">النهاردة</span></div>
+        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:10px 6px"><b style="display:block;font-size:20px;color:var(--gold)">${ar(sm.week)}</b><span style="font-size:11px;color:var(--muted)">آخر ٧ أيام</span></div>
+        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:10px 6px"><b style="display:block;font-size:20px;color:var(--gold)">${ar(sm.month)}</b><span style="font-size:11px;color:var(--muted)">الشهر ده</span></div>
+      </div>
+    </div>
+    <div class="card" style="padding:8px 6px">
+      ${groups.map((g) => `
+        <button data-hist-day="${esc(g.key)}" style="display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:1px dashed var(--line);padding:12px 8px;font-family:inherit;text-align:start;color:var(--ink)">
+          <span style="flex:1">
+            <b style="display:block;font-size:14px">${esc(histDayLabel(g.date))}</b>
+            <span style="font-size:11.5px;color:var(--muted)">${ar(g.rows.length)} أوردر</span>
+          </span>
+          <b style="font-size:18px;color:var(--gold)">${ar(g.rows.length)}</b>
+          <span style="color:var(--muted);font-size:16px">‹</span>
+        </button>`).join('')}
+    </div>`;
+  box.querySelectorAll('[data-hist-day]').forEach((b) => b.addEventListener('click', () => openHistDay(b.dataset.histDay)));
+}
+
+function openHistDay(key) {
+  const g = histGroups().find((x) => x.key === key);
+  const sheet = document.getElementById('daySheet');
+  if (!g || !sheet) return;
+  const totalSum = g.rows.reduce((a, r) => a + (Number(r.total) || 0), 0);
+  sheet.innerHTML = `
+    <div class="top" style="position:sticky;top:0">
+      <button id="histBack" style="background:transparent;border:1px solid #3a332b;color:#e9ddc9;border-radius:10px;padding:7px 12px;font-family:inherit;font-size:13px">رجوع ›</button>
+      <div style="flex:1;text-align:start"><b>${esc(histDayLabel(g.date))}</b><div class="sub">${ar(g.rows.length)} أوردر مسلّم · ${histMoney(totalSum)}</div></div>
+    </div>
+    <div class="wrap">
+      ${g.rows.map((r) => `
+        <div class="card">
+          <div class="row1"><b class="code">${esc(r.code || '—')}</b><span class="sp"></span><span class="chip" style="color:var(--ok);border-color:#cfe7d9;background:#eef8f2">اتسلّم ${esc(histTime(new Date(r.delivered_at)))}</span></div>
+          <div style="font-size:15px;font-weight:800;margin-top:8px">${esc(r.customer_name || 'عميل')}</div>
+          <div class="sub" style="margin-top:4px;line-height:1.7">${esc(r.address || '')}</div>
+          <div class="row1" style="margin-top:8px"><span class="sub">${(Array.isArray(r.items) ? r.items : []).map((i) => esc(i.name) + ' ×' + ar(i.qty)).join(' · ')}</span></div>
+          <div class="row1" style="margin-top:6px"><b style="font-size:16px;color:var(--gold)">${histMoney(r.total)}</b></div>
+        </div>`).join('')}
+    </div>`;
+  sheet.classList.remove('hide');
+  document.getElementById('histBack').addEventListener('click', closeHistDay);
+  try { history.pushState({ khDay: key }, '', location.href); } catch (e) {}
+}
+
+function closeHistDay() {
+  const sheet = document.getElementById('daySheet');
+  if (sheet) { sheet.classList.add('hide'); sheet.innerHTML = ''; }
+}
+
 function renderMe() {
   const photo = localStorage.getItem(PHOTO_KEY);
   $('#viewMe').innerHTML = `
@@ -349,6 +483,11 @@ function renderMe() {
     </div>
     ${stats && stats.comments && stats.comments.length ? `<div class="h">تقييمات العملاء</div><div class="card">${stats.comments.map((c) => `<div class="cmt"><span class="stars">${stars(c.stars)}</span><div>${esc(c.comment || '')}</div></div>`).join('')}</div>` : ''}`;
   $('#avaBox').addEventListener('click', () => $('#photoPick').click());
+  const hb = document.createElement('div');
+  hb.id = 'histBox';
+  $('#viewMe').appendChild(hb);
+  renderHist();
+  loadDeliveredHistory().then(() => { if (document.getElementById('histBox')) renderHist(); });
 }
 
 async function refresh() {
@@ -444,6 +583,8 @@ $('#tabMe').addEventListener('click', () => setView('me', true));
 $('#tabNotifs').addEventListener('click', () => setView('notifs', true));
 window.addEventListener('popstate', function () {
   try {
+    const sheet = document.getElementById('daySheet');
+    if (sheet && !sheet.classList.contains('hide')) { closeHistDay(); return; }
     if (typeof viewStack !== 'undefined' && viewStack.length) { setView(viewStack.pop(), false); }
   } catch (e) {}
 });

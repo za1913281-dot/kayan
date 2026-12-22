@@ -1243,6 +1243,123 @@ async function admCreateDriver() {
 }
 
 
+/* ===== تسليمات المندوب (يوم/أسبوع/شهر) ===== */
+const ADM_HIST_TZ = 'Africa/Cairo';
+let admDrvHist = {};
+let admDrvHistBusy = {};
+let admDrvDayKey = '';
+
+function admHistKey(d) {
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: ADM_HIST_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); }
+  catch (e) { return String(d).slice(0, 10); }
+}
+function admHistDayLabel(d) {
+  try { return new Intl.DateTimeFormat('ar-EG', { timeZone: ADM_HIST_TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d); }
+  catch (e) { return ''; }
+}
+function admHistTime(d) {
+  try { return new Intl.DateTimeFormat('ar-EG', { timeZone: ADM_HIST_TZ, hour: 'numeric', minute: '2-digit' }).format(d); }
+  catch (e) { return ''; }
+}
+function admHistGroups(rows) {
+  const map = {};
+  (rows || []).forEach((r) => {
+    const d = new Date(r.delivered_at);
+    if (isNaN(d.getTime())) return;
+    const k = admHistKey(d);
+    if (!map[k]) map[k] = { key: k, date: d, rows: [] };
+    map[k].rows.push(r);
+  });
+  return Object.keys(map).sort((a, b) => (a < b ? 1 : -1)).map((k) => map[k]);
+}
+function admHistSummary(rows) {
+  const now = new Date();
+  const todayKey = admHistKey(now);
+  const monthKey = todayKey.slice(0, 7);
+  const weekKeys = {};
+  for (let i = 0; i < 7; i++) weekKeys[admHistKey(new Date(now.getTime() - i * 86400000))] = 1;
+  let today = 0, week = 0, month = 0;
+  (rows || []).forEach((r) => {
+    const d = new Date(r.delivered_at);
+    if (isNaN(d.getTime())) return;
+    const k = admHistKey(d);
+    if (k === todayKey) today += 1;
+    if (weekKeys[k]) week += 1;
+    if (k.slice(0, 7) === monthKey) month += 1;
+  });
+  return { today, week, month, total: (rows || []).length };
+}
+
+async function admLoadDriverHistory(id, force) {
+  if (!id) return;
+  if (!force && Array.isArray(admDrvHist[id])) return;
+  if (admDrvHistBusy[id]) return;
+  if (typeof supaAuthCall !== 'function' || typeof supaSession !== 'function' || !supaSession()) { admDrvHist[id] = []; return; }
+  admDrvHistBusy[id] = true;
+  try {
+    const rows = await supaAuthCall('/rest/v1/rpc/admin_driver_history', { method: 'POST', body: { p_driver: id, p_limit: 500 } });
+    admDrvHist[id] = Array.isArray(rows) ? rows.filter((r) => r && r.delivered_at) : [];
+  } catch (e) { admDrvHist[id] = []; }
+  admDrvHistBusy[id] = false;
+}
+
+function admDriverHistoryHtml(id) {
+  const rows = admDrvHist[id];
+  if (!Array.isArray(rows)) return `<div class="section-title">تسليماته</div><div class="ad-card"><div class="ad-sub">بنجيب تسليمات المندوب…</div></div>`;
+  if (!rows.length) {
+    return `<div class="section-title">تسليماته</div><div class="ad-card" style="text-align:center;padding:20px 14px">
+      <div class="ad-sub" style="font-size:14px;font-weight:800">لسه مسلّمش أي أوردر</div>
+      <div class="ad-sub" style="margin-top:6px">أول ما يسلّم أوردر، هيظهر هنا باليوم.</div>
+    </div>`;
+  }
+  const sm = admHistSummary(rows);
+  const groups = admHistGroups(rows);
+  return `<div class="section-title">تسليماته</div>
+    <div class="ad-card" style="padding:10px">
+      <div style="display:flex;gap:8px;text-align:center">
+        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:10px 6px"><b style="display:block;font-size:20px;color:#B8860B">${ar(sm.today)}</b><span class="ad-sub">النهاردة</span></div>
+        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:10px 6px"><b style="display:block;font-size:20px;color:#B8860B">${ar(sm.week)}</b><span class="ad-sub">آخر ٧ أيام</span></div>
+        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:10px 6px"><b style="display:block;font-size:20px;color:#B8860B">${ar(sm.month)}</b><span class="ad-sub">الشهر ده</span></div>
+      </div>
+    </div>
+    <div class="ad-card" style="padding:6px">
+      ${groups.map((g) => `
+        <button class="ad-click" data-adm-dvday="${esc(g.key)}" data-adm-dvdrv="${esc(id)}" style="display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:1px dashed #e9ddc9;padding:12px 8px;font-family:inherit;text-align:start;color:inherit">
+          <span style="flex:1">
+            <b style="display:block;font-size:14px">${esc(admHistDayLabel(g.date))}</b>
+            <span class="ad-sub">${ar(g.rows.length)} أوردر مسلّم</span>
+          </span>
+          <b style="font-size:18px;color:#B8860B">${ar(g.rows.length)}</b>
+          <span class="ad-sub" style="font-size:16px">‹</span>
+        </button>`).join('')}
+    </div>`;
+}
+
+function admDriverDay(driverId, key) {
+  const d = admDriversAll().find((x) => x.id === driverId);
+  const rows = admDrvHist[driverId];
+  const g = Array.isArray(rows) ? admHistGroups(rows).find((x) => x.key === key) : null;
+  const back = () => `<button class="ad-back" data-adm-go="driver" data-adm-drvback="${esc(driverId)}" aria-label="رجوع">‹</button>`;
+  if (!g) return `${admHead('تفاصيل اليوم', 'driver')}${admEmpty('اليوم مش موجود', 'ارجع لصفحة المندوب وجرب تاني.')}`;
+  const sum = g.rows.reduce((a, r) => a + (Number(r.total) || 0), 0);
+  return `
+    ${admHead('تفاصيل اليوم', 'driver')}
+    <div class="ad-card" style="padding:16px">
+      <div style="font-size:20px;font-weight:900;line-height:1.5">${esc(admHistDayLabel(g.date))}</div>
+      <div class="ad-sub" style="margin-top:4px">${esc(d ? (d.name || '') : '')}</div>
+      <div style="font-size:17px;font-weight:800;margin-top:8px;color:#B8860B">${ar(g.rows.length)} أوردر · ${money(sum)}</div>
+    </div>
+    ${g.rows.map((r) => `
+      <div class="ad-card" style="padding:16px">
+        <div class="ad-row1"><b style="font-size:20px">${esc(r.code || '—')}</b><span class="chip delivered" style="margin-inline-start:auto;font-size:13px;padding:5px 11px">اتسلّم ${esc(admHistTime(new Date(r.delivered_at)))}</span></div>
+        <div style="font-size:19px;font-weight:900;margin-top:10px">${esc(r.customer_name || 'عميل')}</div>
+        <div style="font-size:17px;line-height:1.8;margin-top:4px">${esc(r.address || '')}</div>
+        <div class="ad-sub" style="margin-top:6px;font-size:14px">${(Array.isArray(r.items) ? r.items : []).map((i) => esc(i.name) + ' ×' + ar(i.qty)).join(' · ')}</div>
+        <div style="font-size:20px;font-weight:900;color:#B8860B;margin-top:8px">${money(r.total)}</div>
+      </div>`).join('')}
+    <button class="btn ghost" data-adm-go="driver" data-adm-drvback="${esc(driverId)}" style="width:100%">رجوع</button>`;
+}
+
 function admDriverPage(driverId) {
   const d = admDriversAll().find((x) => x.id === driverId);
   if (!d) return admHead('مندوب', 'drivers') + admEmpty('المندوب مش موجود', '');
@@ -1284,6 +1401,7 @@ function admDriverPage(driverId) {
         <div class="ad-sub">${esc(c.text)}</div>
         <div class="ad-sub">${esc(admTime(c.ts))}</div>
       </div>`).join('') : ''}
+    ${admDriverHistoryHtml(d.id)}
     <div class="section-title">أوردراته</div>
     ${mine.length ? mine.map((o) => `
       <div class="ad-card">
@@ -1478,7 +1596,8 @@ function renderAdminApp() {
   else if (admScreen === 'customer') html = admCustomer(admThread || '');
   else if (admScreen === 'drivers') html = admDriversScreen();
   else if (admScreen === 'driverNew') html = admDriverForm();
-  else if (admScreen === 'driver') html = admDriverPage(admThread);
+  else if (admScreen === 'driver') { admLoadDriverHistory(admThread).then(() => { if (admScreen === 'driver') renderAdminApp(); }); html = admDriverPage(admThread); }
+  else if (admScreen === 'driverday') html = admDriverDay(admThread, admDrvDayKey);
   else if (admScreen === 'notifs') html = admNotifsScreen();
   else if (admScreen === 'chat') html = admChatList();
   else if (admScreen === 'thread') html = admThreadView(admThread);
@@ -1497,6 +1616,14 @@ function renderAdminApp() {
     if ((admScreen === 'orders' || admScreen === 'drivers' || admScreen === 'customers') && typeof supaSession === 'function' && supaSession()) {
       admLoadRemote().catch(() => {});
     }
+  }));
+  $$('#page-admin [data-adm-dvday]').forEach((b) => b.addEventListener('click', () => {
+    admDrvDayKey = b.dataset.admDvday;
+    admNav('driverday', b.dataset.admDvdrv);
+  }));
+  $$('#page-admin [data-adm-drvback]').forEach((b) => b.addEventListener('click', () => {
+    try { if (history.state && history.state.khAdm) { history.back(); return; } } catch (e) {}
+    admScreen = 'driver'; admThread = b.dataset.admDrvback; renderAdminApp();
   }));
   $$('#page-admin [data-adm-order]').forEach((b) => b.addEventListener('click', () => {
     admOrderFrom = (admScreen && admScreen !== 'order') ? admScreen : 'orders';
