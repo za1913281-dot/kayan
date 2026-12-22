@@ -100,7 +100,11 @@ function botScore(words, full, list) {
 }
 
 /* ---------- بيانات المحل ---------- */
-const BOT_DELIVERY = (BRAND.delivery && typeof BRAND.delivery === 'object') ? BRAND.delivery : {};
+const BOT_DELIVERY = () => {
+  const s = (typeof STORE !== 'undefined' && STORE && STORE.delivery && typeof STORE.delivery === 'object') ? STORE.delivery : null;
+  if (s && s.time) return s;
+  return (BRAND.delivery && typeof BRAND.delivery === 'object') ? BRAND.delivery : {};
+};
 const botMoney = (n) => (typeof money === 'function' ? money(n) : Number(n || 0) + ' ' + (BRAND.currency || 'ج'));
 const botNum = (n) => (typeof ar === 'function' ? ar(n) : String(n));
 const BOT_STATUS = () => (typeof STATUS === 'object' && STATUS) ? STATUS : {
@@ -211,8 +215,8 @@ function botPriceReply(p) {
 }
 
 function botDeliveryReply(kind) {
-  const d = BOT_DELIVERY;
-  const time = d.time || '٤٥ لـ ٦٠ دقيقة في الأوقات العادية';
+  const d = BOT_DELIVERY();
+  const time = d.time || '';
   const areas = d.areas || 'كل ديرمواس والمناطق اللي حواليها';
   const chips = ['الدفع إزاي؟', 'عايز أطلب', 'فين المحل؟'];
   if (kind === 'fee') {
@@ -222,9 +226,9 @@ function botDeliveryReply(kind) {
     return { text: 'مفيش حد أدنى معلن — اطلب اللي تحبه.\nوحساب الأوردر غير شامل حساب التوصيل، والتوصيل بيتفق عليه مع المندوب على حسب المنطقة.', chips };
   }
   if (kind === 'area') {
-    return { text: 'بنوصّل ' + areas + '.\nوقت التوصيل ' + time + '، وحساب التوصيل بيتفق عليه مع المندوب على حسب المنطقة.', chips };
+    return { text: 'بنوصّل ' + areas + '.' + (time ? '\nوقت التوصيل ' + time + '،' : '') + 'وحساب التوصيل بيتفق عليه مع المندوب على حسب المنطقة.', chips };
   }
-  return { text: 'التوصيل ' + time + '، في ' + areas + '.\nوحساب التوصيل بيتفق عليه مع المندوب على حسب المنطقة.', chips };
+  return { text: (time ? 'التوصيل ' + time + '، في ' + areas + '.' : 'بنوصّل ' + areas + '.') + '\nوحساب التوصيل بيتفق عليه مع المندوب على حسب المنطقة.', chips };
 }
 
 function botPayReply() {
@@ -249,7 +253,7 @@ function botHoursReply() {
 }
 
 function botAddressReply() {
-  return { text: 'المحل في ' + BRAND.address + '.\nوبنوصّل ' + (BOT_DELIVERY.areas || 'لكل المناطق اللي حوالينا') + '.', chips: ['المواعيد', 'التوصيل بكام؟', 'عايز أطلب'] };
+  return { text: 'المحل في ' + BRAND.address + '.\nوبنوصّل ' + (BOT_DELIVERY().areas || 'لكل المناطق اللي حوالينا') + '.', chips: ['المواعيد', 'التوصيل بكام؟', 'عايز أطلب'] };
 }
 
 function botContactReply() {

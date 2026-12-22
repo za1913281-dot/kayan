@@ -529,7 +529,7 @@ function renderCheckout() {
 }
 
 async function placeOrder({ name, phone, addr }) {
-  if (accountBlocked) { toast('حسابك اتحذف — كلّم المطعم'); return; }
+  if (khAccountBlocked) { toast('حسابك اتحذف — كلّم المطعم'); return; }
   if (STORE && STORE.store && STORE.store.closed) { toast('المحل مقفول دلوقتي — جرّب بعدين'); return; }
   if (!cartLines().length) { toast('السلة فاضية — ضيف صنف الأول'); go('home'); return; }
   const num = 1000 + orders.length + 1;
@@ -548,7 +548,7 @@ async function placeOrder({ name, phone, addr }) {
     try {
       const remote = await supaPlaceOrder(order);
       if (remote && remote.blocked) {
-        accountBlocked = true;
+        khAccountBlocked = true;
         showDeletedScreen();
         toast('حسابك اتحذف — كلّم المطعم');
         return;
@@ -1266,6 +1266,25 @@ async function loadFaq() {
   faqLoaded = true;
   paintFaq();
 }
+/* الأرقام بس من نص وقت التوصيل، بصيغة «٣٠–٦٠» — نفس مصدر الشريط اللي تحت */
+function khDelivRange(raw) {
+  const s = String(raw == null ? '' : raw);
+  const lat = s
+    .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  const nums = (lat.match(/\d+/g) || []).slice(0, 2);
+  if (!nums.length) return '';
+  return nums.map((n) => String(parseInt(n, 10)).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])).join('–');
+}
+function khApplyWelcomeTime(raw) {
+  const b = document.getElementById('welcomeTime');
+  if (!b) return;
+  const txt = khDelivRange(raw);
+  const badge = b.parentElement;
+  if (!txt) { b.textContent = ''; if (badge) badge.style.display = 'none'; return; }
+  if (badge) badge.style.display = '';
+  b.textContent = txt;
+}
 function applyStoreSettings() {
   const s = STORE || {};
   const brand = s.brand || {};
@@ -1276,7 +1295,7 @@ function applyStoreSettings() {
   if (brand.logo) { const lg = $('#brandLogo'); if (lg) lg.src = brand.logo; }
   if (brand.color) document.documentElement.style.setProperty('--gold', brand.color);
   const del = s.delivery || {};
-  if (del.time) { const dv = $('#delivTime'); if (dv) dv.textContent = del.time; }
+  if (del.time) { const dv = $('#delivTime'); if (dv) dv.textContent = del.time; khApplyWelcomeTime(del.time); }
   const closed = !!(s.store && s.store.closed);
   document.body.classList.toggle('store-closed', closed);
   let bar = $('#storeClosedBar');
@@ -1333,7 +1352,7 @@ function showDeletedScreen() {
     '</div>';
   document.body.appendChild(d);
 }
-let accountBlocked = false;
+let khAccountBlocked = false;
 async function checkCustomerStatus() {
   const phone = String((profile && profile.phone) || '').replace(/[^0-9]/g, '');
   const name = String((profile && profile.name) || '').trim();
@@ -1341,9 +1360,9 @@ async function checkCustomerStatus() {
   try {
     const r = await supaCall('/rest/v1/rpc/customer_status', { method: 'POST', body: { p_phone: phone, p_name: name } });
     const st = String(r || '').replace(/"/g, '');
-    if (st === 'deleted') { accountBlocked = true; showDeletedScreen(); }
-    else if (st === 'suspended') { accountBlocked = true; showSuspendedScreen(); }
-    else { accountBlocked = false; }
+    if (st === 'deleted') { khAccountBlocked = true; showDeletedScreen(); }
+    else if (st === 'suspended') { khAccountBlocked = true; showSuspendedScreen(); }
+    else { khAccountBlocked = false; }
   } catch (e) {}
 }
 
@@ -1356,6 +1375,7 @@ function boot() {
   if (loc) loc.textContent = 'التوصيل إلى: ' + BRAND.address;
   const dv = $('#delivTime');
   if (dv) dv.textContent = BRAND.delivery.time;
+  khApplyWelcomeTime(BRAND.delivery.time);
   loadStoreSettings().then(() => checkCustomerStatus());
   loadFaq();
   renderCartBar();
