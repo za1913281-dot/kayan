@@ -1141,6 +1141,7 @@ function admDriverPage(driverId) {
       </div>
       <div class="ad-actions">
         <button class="mini ${d.active === false ? 'ok' : 'bad'}" data-adm-susp="${esc(d.id)}">${d.active === false ? 'تنشيط الحساب' : 'إيقاف الحساب'}</button>
+        <button class="mini ghost" data-adm-pw="${esc(d.id)}">تعيين باسورد</button>
       </div>
     </div>
     <div class="ad-stats">
@@ -1558,6 +1559,19 @@ function renderAdminApp() {
     toast(d.active ? 'المندوب رجع نشط' : 'حساب المندوب اتوقف');
   }));
   $$('#page-admin [data-adm-omsg]').forEach((b) => b.addEventListener('click', () => admOpenOrderChat(b.dataset.admOmsg, b.dataset.admOmsgcode)));
+
+  $$('#page-admin [data-adm-pw]').forEach((b) => b.addEventListener('click', async () => {
+    const pw = window.prompt('باسورد جديد للمندوب (٨ حروف على الأقل):');
+    if (!pw) return;
+    if (pw.length < 8) { toast('الباسورد قصير — ٨ حروف على الأقل'); return; }
+    const sess = (typeof supaSession === 'function') ? supaSession() : null;
+    const r = await supaCall('/rest/v1/rpc/admin_reset_driver_password', {
+      method: 'POST',
+      headers: sess && sess.access_token ? { Authorization: 'Bearer ' + sess.access_token } : {},
+      body: { p_driver: b.dataset.admPw, p_password: pw }
+    });
+    toast(r ? 'الباسورد اتغيّر ✓' : 'مش قادر أغيّر الباسورد');
+  }));
 
   $$('#page-admin [data-adm-st]').forEach((b) => b.addEventListener('click', async () => {
     const sess = (typeof supaSession === 'function') ? supaSession() : null;
