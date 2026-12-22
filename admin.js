@@ -134,7 +134,8 @@ const ADM_TILES = [
   { id: 'notifs', t: 'إشعارات', s: 'ابعت للمناديب أو العملاء', ic: 'M12 3a5 5 0 0 0-5 5v3l-2 4h14l-2-4V8a5 5 0 0 0-5-5z M10 18a2 2 0 0 0 4 0' },
   { id: 'chat', t: 'الشات', s: 'رد على كل عميل', ic: 'M21 12a8 8 0 0 1-8 8H8l-4 3v-6.5A8 8 0 0 1 12 4h1a8 8 0 0 1 8 8z' },
   { id: 'settings', t: 'الإعدادات', s: 'الهوية · التوصيل · المواعيد', ic: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z' },
-  { id: 'log', t: 'سجل التغييرات', s: 'مين غيّر إيه وامتى', ic: 'M12 8v5l3 2 M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z' }
+  { id: 'log', t: 'سجل التغييرات', s: 'مين غيّر إيه وامتى', ic: 'M12 8v5l3 2 M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z' },
+  { id: 'faq', t: 'الأسئلة الشائعة', s: 'اللي بتظهر في الدعم', ic: 'M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1.2 1-1.2 1.8v.4 M12 17.5h.01 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z' }
 ];
 
 function admTile(id) { return ADM_TILES.find((t) => t.id === id) || ADM_TILES[0]; }
@@ -957,6 +958,46 @@ function admCouponsScreen() {
       </div>`).join('') : admEmpty('مفيش أكواد لسه', 'أضف أول كود من الفورم فوق.')}`;
 }
 
+/* ===== الأسئلة الشائعة ===== */
+let admFaq = [];
+async function admLoadFaq() {
+  if (typeof supaAuthCall !== 'function' || typeof supaSession !== 'function' || !supaSession()) return;
+  try {
+    const r = await supaAuthCall('/rest/v1/faq?select=id,q,a,sort,active&order=sort.asc,created_at.asc', { method: 'GET' });
+    if (Array.isArray(r)) admFaq = r;
+  } catch (e) {}
+}
+function admFaqScreen() {
+  return `
+    ${admHead('الأسئلة الشائعة', 'home')}
+    <button class="btn" id="faqAdd" style="width:100%;margin-bottom:12px">+ سؤال جديد</button>
+    ${admFaq.length ? admFaq.map((f, i) => `
+      <div class="ad-card">
+        <div class="ad-row1"><b style="font-size:13px">${esc(f.q)}</b>
+          <span class="chip ${f.active ? 'delivered' : 'rejected'}" style="margin-inline-start:auto">${f.active ? 'ظاهر' : 'مخفي'}</span>
+        </div>
+        <div class="ad-sub" style="margin-top:4px">${esc(f.a)}</div>
+        <div class="ad-actions">
+          <button class="mini ghost" data-faq-edit="${esc(f.id)}">تعديل</button>
+          <button class="mini ghost" data-faq-toggle="${esc(f.id)}">${f.active ? 'إخفاء' : 'إظهار'}</button>
+          <button class="mini ghost" data-faq-up="${esc(f.id)}" ${i === 0 ? 'disabled' : ''}>فوق</button>
+          <button class="mini ghost" data-faq-down="${esc(f.id)}" ${i === admFaq.length - 1 ? 'disabled' : ''}>تحت</button>
+          <button class="mini bad" data-faq-del="${esc(f.id)}">حذف</button>
+        </div>
+      </div>`).join('') : admEmpty('مفيش أسئلة', 'اضغط «+ سؤال جديد» وزوّد أول سؤال.')}`;
+}
+
+async function admFaqSave(id, q, a) {
+  const body = { q: q, a: a };
+  const r = id
+    ? await supaAuthCall('/rest/v1/faq?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: body })
+    : await supaAuthCall('/rest/v1/faq', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: Object.assign({ sort: (admFaq.length + 1) * 10, active: true }, body) });
+  if (r === null) { toast('مش قادر أحفظ السؤال'); return false; }
+  await admLoadFaq();
+  await admLogAdd('الأسئلة الشائعة', (id ? 'تعديل سؤال: ' : 'إضافة سؤال: ') + q);
+  return true;
+}
+
 /* ===== سجل التغييرات ===== */
 let admChanges = [];
 function admLogList() {
@@ -1371,6 +1412,7 @@ function renderAdminApp() {
   else if (admScreen === 'thread') html = admThreadView(admThread);
   else if (admScreen === 'settings') html = admSettingsScreen();
   else if (admScreen === 'log') { admLoadChanges().then(() => { if (admScreen === 'log') renderAdminApp(); }); html = admLogScreen(); }
+  else if (admScreen === 'faq') { admLoadFaq().then(() => { if (admScreen === 'faq') renderAdminApp(); }); html = admFaqScreen(); }
   else html = admHome();
   page.innerHTML = html;
 
@@ -1691,6 +1733,83 @@ function renderAdminApp() {
       }
     });
   }));
+  const faqModal = (item) => {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+    box.innerHTML = `
+      <div style="background:#fff;border-radius:16px;padding:16px;width:100%;max-width:420px">
+        <div style="font-weight:900;font-size:15px;margin-bottom:10px">${item ? 'تعديل السؤال' : 'سؤال جديد'}</div>
+        <div class="field"><label class="label">السؤال</label><textarea class="input" id="faqQ" rows="2" style="resize:vertical">${esc((item && item.q) || '')}</textarea></div>
+        <div class="field"><label class="label">الجواب</label><textarea class="input" id="faqA" rows="3" style="resize:vertical">${esc((item && item.a) || '')}</textarea></div>
+        <div class="ad-actions" style="margin-top:6px">
+          <button class="mini ok" id="faqSave">حفظ</button>
+          <button class="mini ghost" id="faqCancel">إلغاء</button>
+        </div>
+      </div>`;
+    document.body.appendChild(box);
+    box.addEventListener('click', (e) => { if (e.target === box || e.target.id === 'faqCancel') box.remove(); });
+    box.querySelector('#faqSave').addEventListener('click', async () => {
+      const q = box.querySelector('#faqQ').value.trim();
+      const a = box.querySelector('#faqA').value.trim();
+      if (q.length < 4) { toast('اكتب السؤال'); return; }
+      if (a.length < 2) { toast('اكتب الجواب'); return; }
+      const btn = box.querySelector('#faqSave');
+      btn.disabled = true;
+      const ok = await admFaqSave(item ? item.id : null, q, a);
+      box.remove();
+      if (ok) { toast('اتحفظ ✓'); renderAdminApp(); }
+    });
+  };
+
+  const faqAdd = $('#faqAdd');
+  if (faqAdd) faqAdd.addEventListener('click', () => faqModal(null));
+  $$('#page-admin [data-faq-edit]').forEach((b) => b.addEventListener('click', () => {
+    const it = admFaq.find((x) => x.id === b.dataset.faqEdit);
+    if (it) faqModal(it);
+  }));
+  $$('#page-admin [data-faq-toggle]').forEach((b) => b.addEventListener('click', async () => {
+    const it = admFaq.find((x) => x.id === b.dataset.faqToggle);
+    if (!it) return;
+    b.disabled = true;
+    const r = await supaAuthCall('/rest/v1/faq?id=eq.' + encodeURIComponent(it.id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { active: !it.active } });
+    if (r === null) { b.disabled = false; toast('مش قادر أغيّر الحالة'); return; }
+    await admLoadFaq();
+    await admLogAdd('الأسئلة الشائعة', (it.active ? 'إخفاء سؤال: ' : 'إظهار سؤال: ') + it.q);
+    renderAdminApp();
+    toast(it.active ? 'السؤال اتخفى' : 'السؤال ظهر تاني');
+  }));
+  $$('#page-admin [data-faq-del]').forEach((b) => b.addEventListener('click', () => {
+    const it = admFaq.find((x) => x.id === b.dataset.faqDel);
+    if (!it) return;
+    admConfirm({
+      title: 'حذف السؤال',
+      body: 'هيتشال من قسم «أسئلة متكررة» في تطبيق الزبون.<br><b>' + esc(it.q) + '</b>',
+      ok: 'حذف',
+      onOk: async () => {
+        const r = await supaAuthCall('/rest/v1/faq?id=eq.' + encodeURIComponent(it.id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+        if (r === null) { toast('مش قادر أحذف السؤال'); return; }
+        await admLoadFaq();
+        await admLogAdd('الأسئلة الشائعة', 'حذف سؤال: ' + it.q);
+        admScreen = 'faq';
+        renderAdminApp();
+        toast('السؤال اتحذف');
+      }
+    });
+  }));
+  const faqMove = async (id, dir) => {
+    const i = admFaq.findIndex((x) => x.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= admFaq.length) return;
+    const a = admFaq[i], c = admFaq[j];
+    const sa = a.sort, sc = c.sort;
+    await supaAuthCall('/rest/v1/faq?id=eq.' + encodeURIComponent(a.id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { sort: sc } });
+    await supaAuthCall('/rest/v1/faq?id=eq.' + encodeURIComponent(c.id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { sort: sa } });
+    await admLoadFaq();
+    renderAdminApp();
+  };
+  $$('#page-admin [data-faq-up]').forEach((b) => b.addEventListener('click', () => faqMove(b.dataset.faqUp, -1)));
+  $$('#page-admin [data-faq-down]').forEach((b) => b.addEventListener('click', () => faqMove(b.dataset.faqDown, 1)));
+
   $$('#page-admin [data-adm-suspcust]').forEach((b) => b.addEventListener('click', async () => {
     const ph = String(b.dataset.admSuspcust || '').replace(/[^0-9]/g, '');
     if (!ph) return;

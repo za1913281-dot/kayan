@@ -1116,12 +1116,8 @@ function renderSupport() {
 
     <div class="section-title">أسئلة متكررة</div>
     <div class="panel">
-      <div style="font-size:13px;font-weight:700;margin-bottom:6px">بتوصلوا في قد إيه؟</div>
-      <div style="font-size:12.5px;color:var(--ink-70);margin-bottom:14px">من ٤٥ لـ ٦٠ دقيقة في الأوقات العادية.</div>
-      <div style="font-size:13px;font-weight:700;margin-bottom:6px">أقدر أدفع أونلاين؟</div>
-      <div style="font-size:12.5px;color:var(--ink-70);margin-bottom:14px">لأ. الدفع كاش عند الاستلام بس.</div>
-      <div style="font-size:13px;font-weight:700;margin-bottom:6px">أعدّل أوردر بعد ما بعته؟</div>
-      <div style="font-size:12.5px;color:var(--ink-70)">كلّمنا على 01005703783 برقم الأوردر وهنظبطه لو لسه متحضّرش.</div>
+      ${FAQ_ITEMS.map((f, i) => `<div style="font-size:13px;font-weight:700;margin-bottom:6px">${esc(f.q)}</div>
+      <div style="font-size:12.5px;color:var(--ink-70);${i === FAQ_ITEMS.length - 1 ? '' : 'margin-bottom:14px'}">${esc(f.a)}</div>`).join('')}
     </div>`;
   if (typeof initChat === 'function') initChat();
 }
@@ -1240,6 +1236,18 @@ $('#scrim').addEventListener('click', closeSheet);
 /* ===== إقلاع ===== */
 /* ===== إعدادات المتجر (بتتقرا من جدول settings وبتتطبق فورًا) ===== */
 let STORE = {};
+let FAQ_ITEMS = [
+  { q: 'بتوصلوا في قد إيه؟', a: 'من ٤٥ لـ ٦٠ دقيقة في الأوقات العادية.' },
+  { q: 'أقدر أدفع أونلاين؟', a: 'لأ. الدفع كاش عند الاستلام بس.' },
+  { q: 'أعدّل أوردر بعد ما بعته؟', a: 'كلّمنا على 01005703783 برقم الأوردر وهنظبطه لو لسه متحضّرش.' }
+];
+async function loadFaq() {
+  if (typeof supaCall !== 'function') return;
+  try {
+    const rows = await supaCall('/rest/v1/faq?select=q,a&active=eq.true&order=sort.asc,created_at.asc');
+    if (Array.isArray(rows) && rows.length) FAQ_ITEMS = rows.map((r) => ({ q: r.q, a: r.a }));
+  } catch (e) {}
+}
 function applyStoreSettings() {
   const s = STORE || {};
   const brand = s.brand || {};
@@ -1312,6 +1320,7 @@ function boot() {
   const dv = $('#delivTime');
   if (dv) dv.textContent = BRAND.delivery.time;
   loadStoreSettings().then(() => checkCustomerStatus());
+  loadFaq();
   renderCartBar();
   const h = (location.hash || '#/home').replace('#/', '');
   go(['home', 'category', 'checkout', 'orders', 'track', 'account', 'support', 'notifs', 'admin'].includes(h) ? h : 'home');
