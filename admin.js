@@ -1329,9 +1329,9 @@ function admDriverHistoryHtml(id) {
   return `<div class="section-title">تسليماته</div>
     <div class="ad-card" style="padding:10px">
       <div style="display:flex;gap:8px;text-align:center">
-        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:12px 6px"><b style="display:block;font-size:26px;line-height:1.3;color:#B8860B">${ar(sm.today)}</b><span class="ad-sub">النهاردة</span></div>
-        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:12px 6px"><b style="display:block;font-size:26px;line-height:1.3;color:#B8860B">${ar(sm.week)}</b><span class="ad-sub">آخر ٧ أيام</span></div>
-        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:12px 6px"><b style="display:block;font-size:26px;line-height:1.3;color:#B8860B">${ar(sm.month)}</b><span class="ad-sub">الشهر ده</span></div>
+        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:12px 6px"><b style="display:block;font-size:19px;line-height:1.4;color:#B8860B">${ar(sm.today)} أوردر</b><span class="ad-sub">النهاردة</span></div>
+        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:12px 6px"><b style="display:block;font-size:19px;line-height:1.4;color:#B8860B">${ar(sm.week)} أوردر</b><span class="ad-sub">آخر ٧ أيام</span></div>
+        <div style="flex:1;background:#faf3e6;border-radius:12px;padding:12px 6px"><b style="display:block;font-size:19px;line-height:1.4;color:#B8860B">${ar(sm.month)} أوردر</b><span class="ad-sub">الشهر ده</span></div>
       </div>
     </div>
     <div class="ad-card" style="padding:6px">
