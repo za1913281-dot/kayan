@@ -774,6 +774,7 @@ function admCustomer(phone) {
     <div class="ad-sub" dir="ltr" style="text-align:start;margin:10px 0">${esc(phone)}</div>
     ${c && c.address ? `<div class="ad-sub" style="margin-bottom:10px">${esc(c.address)}</div>` : ''}
     <button class="btn ghost sm" data-adm-chat="${esc(phone)}" style="width:100%;margin-bottom:10px">افتح الشات معاه</button>
+    <button class="btn sm" data-adm-delcust="${esc(phone)}" data-adm-delcustname="${esc((c && c.name) || '')}" data-adm-delcustn="${c ? c.count : 0}" style="width:100%;margin-bottom:12px;background:#FDECEC;color:#B02A2A;border:1.5px solid #F6D2D2;box-shadow:none">حذف العميل من السيستم</button>
     ${hisOrders.map((o) => `
       <div class="ad-card">
         <div class="ad-row1"><b>${esc(o.code)}</b><span class="chip ${admSt(o.status).cls}">${admSt(o.status).label}</span><b style="margin-inline-start:auto">${money(o.total)}</b></div>
