@@ -426,7 +426,9 @@ $('#lgToggle').addEventListener('click', (e) => {
 });
 $('#btnOut').addEventListener('click', () => { saveSession(null); session = null; me = null; orders = []; showApp(false); $('#lgPass').value = ''; });
 /* التنقل بين التابات بيدخل في تاريخ المتصفح — الرجوع يرجّع تاب واحد مش يخرج من التطبيق */
+let viewStack = [];
 function setView(v, push) {
+  if (push && v !== view) viewStack.push(view);
   view = v;
   $('#viewOrders').classList.toggle('hide', v !== 'orders');
   $('#viewMe').classList.toggle('hide', v !== 'me');
@@ -442,7 +444,7 @@ $('#tabMe').addEventListener('click', () => setView('me', true));
 $('#tabNotifs').addEventListener('click', () => setView('notifs', true));
 window.addEventListener('popstate', function () {
   try {
-    if (typeof view !== 'undefined' && view !== 'orders') { setView('orders', false); }
+    if (typeof viewStack !== 'undefined' && viewStack.length) { setView(viewStack.pop(), false); }
   } catch (e) {}
 });
 $('#photoPick').addEventListener('change', (e) => {
