@@ -1040,10 +1040,30 @@ function renderAccount() {
     reader.readAsDataURL(f);
   });
 
-  $('#saveProfile').addEventListener('click', () => {
+  $('#saveProfile').addEventListener('click', async () => {
     const name = $('#accName').value.trim();
     const phone = $('#accPhone').value.trim();
     if (!name) { toast('اكتب اسمك'); $('#accName').focus(); return; }
+    /* الحالة بتتأكد من السيرفر قبل الحفظ: لو الرقم بتاع حساب محذوف أو موقوف، بنقفل التطبيق فورًا */
+    if (typeof supaCall === 'function') {
+      const ph = String(phone).replace(/[^0-9]/g, '');
+      if (ph.length >= 8) {
+        try {
+          const st = String(await supaCall('/rest/v1/rpc/customer_status', { method: 'POST', body: { p_phone: ph, p_name: name } }) || '').replace(/"/g, '');
+          if (st === 'deleted') {
+            khAccountBlocked = true;
+            let why = '';
+            try {
+              const rr = await supaCall('/rest/v1/rpc/customer_deleted_reason', { method: 'POST', body: { p_phone: ph } });
+              why = String(rr == null ? '' : rr).replace(/^"|"$/g, '').trim();
+            } catch (e) {}
+            showDeletedScreen(why);
+            return;
+          }
+          if (st === 'suspended') { khAccountBlocked = true; showSuspendedScreen(); return; }
+        } catch (e) {}
+      }
+    }
     profile.name = name;
     profile.phone = phone;
     write(K.profile, profile);
