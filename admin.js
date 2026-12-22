@@ -845,6 +845,9 @@ function admSettingsScreen() {
     <div class="ad-h">هوية المتجر</div>
     <div class="ad-card">
       ${field('اسم المطعم', 'brand.name', brand.name, 'كشري هند')}
+      ${field('السطر اللي تحت الاسم', 'brand.tagline', brand.tagline || 'كشري على أصوله · توصيل لكل ديرمواس', 'كشري على أصوله · توصيل لكل ديرمواس')}
+      ${field('عنوان المحل', 'brand.address', brand.address || 'شارع الجمهورية، وسط البلد', 'شارع الجمهورية، وسط البلد')}
+      ${field('مواعيد الشغل (نص يظهر للزبون)', 'brand.hours', brand.hours || 'يوميًا من 11 صباحًا لـ 2 بعد نص الليل', 'يوميًا من 11 صباحًا لـ 2 بعد نص الليل')}
       ${field('رابط اللوجو', 'brand.logo', brand.logo, 'https://…')}
       ${field('رابط صورة الغلاف', 'brand.cover', brand.cover, 'https://…')}
       ${field('اللون الأساسي', 'brand.color', brand.color, '#D4AF37', 'color')}
@@ -853,6 +856,7 @@ function admSettingsScreen() {
     <div class="ad-h">التوصيل</div>
     <div class="ad-card">
       ${field('نص وقت التوصيل', 'delivery.time', del.time, '45 لـ 60 دقيقة')}
+      ${field('مناطق التوصيل', 'delivery.areas', del.areas || 'كل ديرمواس والمناطق اللي حواليها', 'كل ديرمواس والمناطق اللي حواليها')}
       ${field('رسوم التوصيل (ج)', 'delivery.fee', del.fee, '0', 'number')}
       ${field('الحد الأدنى للطلب (ج)', 'delivery.min', del.min, '0', 'number')}
       ${field('توصيل مجاني فوق (ج)', 'delivery.freeOver', del.freeOver, '0', 'number')}
@@ -896,12 +900,16 @@ async function admSaveSettings() {
   const chk = (sel) => { const el = page.querySelector(sel); return el ? !!el.checked : false; };
   const brand = {
     name: val('[data-set="brand.name"]'),
+    tagline: val('[data-set="brand.tagline"]'),
+    address: val('[data-set="brand.address"]'),
+    hours: val('[data-set="brand.hours"]'),
     logo: val('[data-set="brand.logo"]'),
     cover: val('[data-set="brand.cover"]'),
     color: val('[data-set="brand.color"]')
   };
   const delivery = {
     time: val('[data-set="delivery.time"]'),
+    areas: val('[data-set="delivery.areas"]'),
     fee: Number(val('[data-set="delivery.fee"]')) || 0,
     min: Number(val('[data-set="delivery.min"]')) || 0,
     freeOver: Number(val('[data-set="delivery.freeOver"]')) || 0
@@ -1407,7 +1415,7 @@ function admDriverPage(driverId) {
       <div class="ad-stat"><b>${rCount ? rAvg.toFixed(1) : '—'}</b><span>${rCount ? ar(rCount) + ' تقييم' : 'لسه مفيش تقييم'}</span></div>
     </div>
     <div class="section-title">تقييم العملاء</div>
-    ${rCount ? `<div class="ad-card"><div style="color:#B8860B;font-size:20px">${admStars(rAvg)}</div><div class="ad-sub">متوسط ${rAvg.toFixed(1)} من ٥ · ${ar(rCount)} تقييم</div>${rComments.length ? rComments.map((c) => `<div class="ad-sub" style="border-top:1px dashed #e9ddc9;margin-top:9px;padding-top:9px"><b style="color:#B8860B">${admStars(c.stars)}</b><div style="margin-top:3px">${esc(c.comment || '')}</div></div>`).join('') : ''}</div>` : admEmpty('لسه مفيش تقييم', 'أول ما عميل يقيّم مندوب بعد التسليم، تقييمه يظهر هنا.')}
+    ${rCount ? `<div class="ad-card"><div style="color:#B8860B;font-size:20px">${admStars(rAvg)}</div><div class="ad-sub">متوسط ${rAvg.toFixed(1)} من 5 · ${ar(rCount)} تقييم</div>${rComments.length ? rComments.map((c) => `<div class="ad-sub" style="border-top:1px dashed #e9ddc9;margin-top:9px;padding-top:9px"><b style="color:#B8860B">${admStars(c.stars)}</b><div style="margin-top:3px">${esc(c.comment || '')}</div></div>`).join('') : ''}</div>` : admEmpty('لسه مفيش تقييم', 'أول ما عميل يقيّم مندوب بعد التسليم، تقييمه يظهر هنا.')}
     ${st.comments.length ? st.comments.map((c) => `
       <div class="ad-card">
         <div class="ad-row1"><b style="color:#B8860B">${'★'.repeat(c.stars)}</b><span class="ad-sub" style="margin-inline-start:auto">${esc(c.code)}</span></div>

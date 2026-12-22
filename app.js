@@ -1308,10 +1308,18 @@ function applyStoreSettings() {
     const bn = $('#brandName'); if (bn) bn.textContent = brand.name;
     document.title = brand.name;
   }
+  /* كل نصوص المتجر بقت من الإعدادات — لو اتغيّرت في اللوحة تظهر فورًا */
+  if (brand.tagline) { BRAND.tagline = brand.tagline; const bs = $('#brandSub'); if (bs) bs.textContent = brand.tagline; }
+  if (brand.address) { BRAND.address = brand.address; const loc = $('#locText'); if (loc) loc.textContent = 'التوصيل إلى: ' + brand.address; }
+  if (brand.hours) BRAND.hours = brand.hours;
+  if (s.contact && s.contact.phone) BRAND.phone = String(s.contact.phone).trim();
+  if (s.contact && s.contact.email) BRAND.email = String(s.contact.email).trim();
+  if (del.areas) BRAND.delivery.areas = del.areas;
   if (brand.logo) { const lg = $('#brandLogo'); if (lg) lg.src = brand.logo; }
   if (brand.color) document.documentElement.style.setProperty('--gold', brand.color);
   const del = s.delivery || {};
   if (del.time) { const dv = $('#delivTime'); if (dv) dv.textContent = del.time; khApplyWelcomeTime(del.time); }
+  try { if (typeof route !== 'undefined' && route === 'support') renderSupport(); } catch (e) {}
   const closed = !!(s.store && s.store.closed);
   document.body.classList.toggle('store-closed', closed);
   let bar = $('#storeClosedBar');
