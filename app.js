@@ -1303,9 +1303,10 @@ function showSuspendedScreen() {
 }
 async function checkCustomerStatus() {
   const phone = String((profile && profile.phone) || '').replace(/[^0-9]/g, '');
-  if (phone.length < 8 || typeof supaCall !== 'function') return;
+  const name = String((profile && profile.name) || '').trim();
+  if (phone.length < 8 || name.length < 2 || typeof supaCall !== 'function') return;
   try {
-    const r = await supaCall('/rest/v1/rpc/customer_status', { method: 'POST', body: { p_phone: phone } });
+    const r = await supaCall('/rest/v1/rpc/customer_status', { method: 'POST', body: { p_phone: phone, p_name: name } });
     if (String(r || '').replace(/"/g, '') === 'suspended') showSuspendedScreen();
   } catch (e) {}
 }
