@@ -144,6 +144,7 @@ async function supaSaveCustomer(p) {
     const txt = (await res.text()).trim().replace(/^"|"$/g, '');
     if (!res.ok) return null;
     if (txt === 'blocked') return { blocked: true };
+    if (txt === 'noname') return { noname: true };
     return { ok: true };
   } catch (e) { return null; }
 }

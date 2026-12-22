@@ -1041,6 +1041,7 @@ function renderAccount() {
     /* بنسجّل العميل على السيرفر كمان، عشان يظهر في لوحة الإدارة حتى لو لسه مطلبش */
     if (typeof supaSaveCustomer === 'function') {
       supaSaveCustomer(profile).then((r) => {
+        if (r && r.noname) { toast('اكتب اسمك الأول عشان بياناتك تتحفظ'); return; }
         if (r && r.blocked) {
           accBlockedMsg = 'الحساب ده اتحذف، مش ممكن التسجيل بيه تاني. كلّم المطعم.';
           renderAccount();
