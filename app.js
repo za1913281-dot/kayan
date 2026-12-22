@@ -1380,7 +1380,7 @@ function showSuspendedScreen() {
   document.body.appendChild(d);
   khLockApp('suspScreen');
 }
-function showDeletedScreen() {
+function showDeletedScreen(reason) {
   if (document.getElementById('delScreen')) return;
   const mail = adminEmail();
   const d = document.createElement('div');
@@ -1388,6 +1388,7 @@ function showDeletedScreen() {
   d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0B0908;display:flex;align-items:center;justify-content:center;padding:22px;text-align:center';
   d.innerHTML = '<div style="max-width:380px">' +
     '<div style="font-size:21px;font-weight:900;color:#E4644F;margin-bottom:10px">حسابك اتحذف</div>' +
+    (reason ? '<div style="font-size:14px;line-height:1.9;color:#F0E6DA;background:rgba(228,100,79,.12);border:1px solid rgba(228,100,79,.35);border-radius:12px;padding:12px;margin-bottom:14px">' + esc(reason) + '</div>' : '') +
     '<div style="font-size:13.5px;line-height:1.9;color:#CDBFAE;margin-bottom:16px">الحساب ده اتشال من عند المطعم، فمش قادر تستخدم التطبيق دلوقتي. لو ده حصل بالغلط أو عايز ترجع، كلّم المطعم.</div>' +
     '<a href="tel:' + esc(BRAND.phone) + '" style="display:inline-block;background:linear-gradient(180deg,#EBCB63,#D4AF37);color:#1A1408;font-weight:900;text-decoration:none;padding:14px 22px;border-radius:14px;font-size:14px">كلّم المطعم · ' + esc(BRAND.phone) + '</a>' +
     (mail ? '<div style="margin-top:12px;font-size:12.5px;color:#9A8B7B">أو على الإيميل <b dir="ltr" style="color:#D4AF37">' + esc(mail) + '</b></div>' : '') +
@@ -1404,7 +1405,15 @@ async function checkCustomerStatus() {
   try {
     const r = await supaCall('/rest/v1/rpc/customer_status', { method: 'POST', body: { p_phone: phone, p_name: name } });
     const st = String(r || '').replace(/"/g, '');
-    if (st === 'deleted') { khAccountBlocked = true; showDeletedScreen(); }
+    if (st === 'deleted') {
+      khAccountBlocked = true;
+      let why = '';
+      try {
+        const rr = await supaCall('/rest/v1/rpc/customer_deleted_reason', { method: 'POST', body: { p_phone: phone } });
+        why = String(rr == null ? '' : rr).replace(/^"|"$/g, '').trim();
+      } catch (e) {}
+      showDeletedScreen(why);
+    }
     else if (st === 'suspended') { khAccountBlocked = true; showSuspendedScreen(); }
     else { khAccountBlocked = false; }
   } catch (e) {}

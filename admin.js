@@ -438,6 +438,7 @@ function admConfirm(opts) {
   wrap.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;padding:18px;font-family:Tahoma,system-ui,sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.28)">'
     + '<div style="font-size:15px;font-weight:800;color:#17130f;margin-bottom:8px">' + esc(opts.title || 'تأكيد') + '</div>'
     + '<div style="font-size:13px;color:#5C4636;line-height:1.9;margin-bottom:16px">' + opts.body + '</div>'
+    + (opts.input ? '<textarea id="admConfirmInput" rows="2" placeholder="' + esc(opts.input.placeholder || '') + '" style="width:100%;box-sizing:border-box;border:1.5px solid #EDE1CD;border-radius:11px;padding:10px;font-family:inherit;font-size:13px;color:#17130f;margin-bottom:14px;resize:vertical">' + esc(opts.input.value || '') + '</textarea>' : '')
     + '<div style="display:flex;gap:8px">'
     + '<button type="button" id="admConfirmOk" style="flex:1;background:#B02A2A;color:#fff;font-weight:800;border:0;border-radius:11px;padding:12px;font-family:inherit;font-size:14px">' + esc(opts.ok || 'تأكيد') + '</button>'
     + '<button type="button" id="admConfirmCancel" style="flex:1;background:#fff;color:#17130f;font-weight:800;border:1.5px solid #EDE1CD;border-radius:11px;padding:12px;font-family:inherit;font-size:14px">إلغاء</button>'
@@ -446,9 +447,11 @@ function admConfirm(opts) {
   document.getElementById('admConfirmCancel').onclick = function () { wrap.remove(); };
   document.getElementById('admConfirmOk').onclick = async function () {
     const btn = document.getElementById('admConfirmOk');
+    const iv = document.getElementById('admConfirmInput');
+    const ival = iv ? iv.value : undefined;
     if (btn) { btn.disabled = true; btn.textContent = 'بيبعت…'; }
     wrap.remove();
-    try { await opts.onOk(); } catch (e) { toast('حصلت مشكلة — جرّب تاني'); }
+    try { await opts.onOk(ival); } catch (e) { toast('حصلت مشكلة — جرّب تاني'); }
   };
 }
 
@@ -1077,8 +1080,10 @@ function admArchivedScreen() {
         <div class="ad-row1"><b>${esc(c.name || 'عميل')}</b><span class="ad-sub" style="margin:0">${esc(c.archived_at ? admTime(Date.parse(c.archived_at) || 0) : '')}</span></div>
         <div class="ad-sub" dir="ltr" style="text-align:start">${esc(c.phone || '')}</div>
         <div class="ad-sub">${ar(Number(c.orders_count) || 0)} أوردر قبل الحذف${c.archived_by ? ' · اتحذف بواسطة ' + esc(c.archived_by) : ''}</div>
+        <div class="ad-sub">سبب الحذف: ${c.reason ? esc(c.reason) : '—'}</div>
         <div class="ad-actions">
           <button class="mini ok" data-adm-rcust="${esc(c.phone || '')}" data-adm-rcustname="${esc(c.name || '')}">استرجاع</button>
+          <button class="mini" data-adm-ecust="${esc(c.phone || '')}" data-adm-ecustname="${esc(c.name || '')}" data-adm-ecustreason="${esc(c.reason || '')}">تعديل السبب</button>
         </div>
       </div>`).join('') : admEmpty('مفيش عملاء محذوفين', 'لو حذفت عميل من شاشة العملاء، هيظهر هنا وتقدر ترجّعه.'))}
     <div class="ad-card" style="margin-top:14px">
@@ -2075,6 +2080,25 @@ function renderAdminApp() {
       }
     });
   }));
+  $$('#page-admin [data-adm-ecust]').forEach((b) => b.addEventListener('click', () => {
+    const phone = b.dataset.admEcust;
+    const nm = b.dataset.admEcustname || phone;
+    admConfirm({
+      title: 'سبب حذف الحساب',
+      body: 'سبب حذف «' + esc(nm) + '» — النص ده هو اللي هيظهر للعميل في شاشة القفل.<br>سيبه فاضي = مفيش سبب هيظهر.',
+      ok: 'حفظ',
+      input: { placeholder: 'سبب الحذف', value: b.dataset.admEcustreason || '' },
+      onOk: async (reason) => {
+        if (typeof supaSetDeletedReason !== 'function') { toast('مش قادر أحفظ السبب'); return; }
+        const r = await supaSetDeletedReason(phone, reason);
+        if (!r || !r.ok) { toast('مش قادر أحفظ السبب — جرّب تاني'); return; }
+        admArchData.customers = null;
+        await admLoadArchived(true);
+        renderAdminApp();
+        toast('سبب الحذف اتحفظ');
+      }
+    });
+  }));
   $$('#page-admin [data-adm-rdrv]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.admRdrv;
     const nm = b.dataset.admRdrvname || 'المندوب';
@@ -2104,8 +2128,9 @@ function renderAdminApp() {
         ? '<b style="color:#B8860B">عنده ' + ar(cnt) + ' أوردر — هيتأرشف ومش هيتمسح</b><br>أوردراته هتفضل في التقارير والحسابات، وهيتشال من قايمة العملاء.'
         : '<b style="color:#B02A2A">هيتشال من قايمة العملاء نهائي</b>') + '<br><b style="color:#B02A2A">مش هينفع العميل ده يسجل تاني بنفس الرقم.</b>',
       ok: 'تأكيد',
-      onOk: async () => {
-        const r = await supaArchiveCustomer(phone, nm, cnt);
+      input: { placeholder: 'سبب الحذف (اختياري) — هيظهر للعميل في شاشة القفل' },
+      onOk: async (reason) => {
+        const r = await supaArchiveCustomer(phone, nm, cnt, reason);
         if (!r) { toast('مش قادر أرشف العميل — جرّب تاني'); return; }
         admArchivedCust[phone] = 1;
         /* لو ده حساب مسجّل في جدول customers، بنشيله من السيرفر كمان
@@ -2117,6 +2142,8 @@ function renderAdminApp() {
         } catch (e) {}
         if (Array.isArray(admRegCustomers)) admRegCustomers = admRegCustomers.filter((x) => String(x.phone) !== String(phone).replace(/[^0-9]/g, ''));
         admScreen = 'customers';
+        admArchData.customers = null;
+        try { await admLoadArchived(true); } catch (e) {}
         renderAdminApp();
         toast('العميل اتشال من القايمة');
       }

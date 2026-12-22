@@ -488,11 +488,15 @@ async function supaRestoreDriver(driverId) {
   const r = await supaAuthCall('/rest/v1/rpc/admin_restore_driver', { method: 'POST', body: { p_driver: driverId } });
   return r || null;
 }
-async function supaArchiveCustomer(phone, name, count) {
+async function supaArchiveCustomer(phone, name, count, reason) {
   const r = await supaAuthCall('/rest/v1/archived_customers', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: { phone: String(phone || '').trim(), name: name || null, orders_count: Number(count) || 0 }
+    body: { phone: String(phone || '').trim(), name: name || null, orders_count: Number(count) || 0, reason: (String(reason || '').trim() || null) }
   });
   return r === null ? null : r;
+}
+async function supaSetDeletedReason(phone, reason) {
+  const r = await supaAuthCall('/rest/v1/rpc/admin_set_deleted_reason', { method: 'POST', body: { p_phone: String(phone || ''), p_reason: String(reason || '') } });
+  return r || null;
 }
