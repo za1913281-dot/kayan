@@ -1303,6 +1303,18 @@ async function admLoadDriverHistory(id, force) {
   admDrvHistBusy[id] = false;
 }
 
+/* تحميل لمرة واحدة بس — من غير حلقة إعادة رسم */
+function admEnsureDriverHistory(id) {
+  if (!id) return;
+  if (Array.isArray(admDrvHist[id]) || admDrvHistBusy[id]) return;
+  admLoadDriverHistory(id).then(() => { if (admScreen === 'driver' && admThread === id) renderAdminApp(); });
+}
+function admEnsureArchived() {
+  if (admArchData.busy) return;
+  if (admArchData.customers && admArchData.drivers) return;
+  admLoadArchived(false).then(() => { if (admScreen === 'archived') renderAdminApp(); });
+}
+
 function admDriverHistoryHtml(id) {
   const rows = admDrvHist[id];
   if (!Array.isArray(rows)) return `<div class="section-title">تسليماته</div><div class="ad-card"><div class="ad-sub">بنجيب تسليمات المندوب…</div></div>`;
@@ -1597,13 +1609,13 @@ function renderAdminApp() {
   else if (admScreen === 'customer') html = admCustomer(admThread || '');
   else if (admScreen === 'drivers') html = admDriversScreen();
   else if (admScreen === 'driverNew') html = admDriverForm();
-  else if (admScreen === 'driver') { admLoadDriverHistory(admThread).then(() => { if (admScreen === 'driver') renderAdminApp(); }); html = admDriverPage(admThread); }
+  else if (admScreen === 'driver') { admEnsureDriverHistory(admThread); html = admDriverPage(admThread); }
   else if (admScreen === 'driverday') html = admDriverDay(admThread, admDrvDayKey);
   else if (admScreen === 'notifs') html = admNotifsScreen();
   else if (admScreen === 'chat') html = admChatList();
   else if (admScreen === 'thread') html = admThreadView(admThread);
   else if (admScreen === 'settings') html = admSettingsScreen();
-  else if (admScreen === 'archived') { admLoadArchived(true).then(() => { if (admScreen === 'archived') renderAdminApp(); }); html = admArchivedScreen(); }
+  else if (admScreen === 'archived') { admEnsureArchived(); html = admArchivedScreen(); }
   else if (admScreen === 'log') { admLoadChanges().then(() => { if (admScreen === 'log') renderAdminApp(); }); html = admLogScreen(); }
   else if (admScreen === 'faq') { admLoadFaq().then(() => { if (admScreen === 'faq') renderAdminApp(); }); html = admFaqScreen(); }
   else html = admHome();

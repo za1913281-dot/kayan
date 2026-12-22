@@ -9,7 +9,7 @@
       عشان جهاز جديد لسه ماوصلش للسيرفر مايشوفهاش.
    نسخة البيلد هنا لازم تفضل مطابقة لـBUILD في sw.js ولـbuild في version.json. */
 (function () {
-  var BUILD = '2026-12-24v';
+  var BUILD = '2026-12-24w';
   var RELOAD_KEY = 'kh_update_reloaded';
 
   try {
