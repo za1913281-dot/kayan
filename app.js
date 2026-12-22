@@ -119,10 +119,10 @@ let srvRatings = {};
 function ratingOf(productId) {
   const raw = String(productId || '').replace(/^r(?=[0-9a-f]{8})/, '');
   const srv = srvRatings[productId] || srvRatings[raw];
-  if (srv && srv.count) return { avg: srv.avg, count: srv.count };
-  const rs = reviews.filter((r) => r.productId === productId);
+  if (srv && srv.count && Number(srv.avg) > 0) return { avg: Number(srv.avg), count: srv.count };
+  const rs = reviews.filter((r) => r.productId === productId && Number(r.stars) > 0);
   if (!rs.length) return { avg: 0, count: 0 };
-  const avg = rs.reduce((s, r) => s + r.stars, 0) / rs.length;
+  const avg = rs.reduce((s, r) => s + Number(r.stars), 0) / rs.length;
   return { avg: Math.round(avg * 10) / 10, count: rs.length };
 }
 
@@ -275,7 +275,7 @@ function catImage(c) {
 /* ===== كروت المنتجات (الشكل الداكن) ===== */
 function rateBadgeHtml(pid) {
   const { avg, count } = ratingOf(pid);
-  if (!count) return '';
+  if (!count || !(Number(avg) > 0)) return '';
   return `<span class="rate-badge"><i>★</i>${ar(avg)}</span>`;
 }
 
@@ -296,7 +296,8 @@ function productCardHtml(p) {
 
 function productRowHtml(p) {
   const { avg, count } = ratingOf(p.id);
-  const meta = count
+  const rated = count && Number(avg) > 0;
+  const meta = rated
     ? `<span class="stars">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))}</span><span>${ar(avg)}</span><span>·</span><span>${ar(count)} تقييم</span>`
     : '<span>جديد · لسه مفيش تقييم</span>';
   return `<div class="mrow">
@@ -314,13 +315,14 @@ function productRowHtml(p) {
 /* كارت شبكة (صفحة القسم): صورة فوق + اسم + تقييم + سعر + أضف للسلة */
 function productGridCardHtml(p) {
   const { avg, count } = ratingOf(p.id);
-  const rate = count
+  const ratedG = count && Number(avg) > 0;
+  const rate = ratedG
     ? `<span class="stars">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))}</span><span>${ar(avg)}</span>`
     : '<span class="gcard-new">جديد</span>';
   return `<div class="gcard" data-open="${esc(p.id)}">
     <div class="gcard-img">
       <img src="${p.img}" alt="${esc(p.name)}" loading="lazy" />
-      ${count ? `<span class="rate-badge"><i>★</i>${ar(avg)}</span>` : ''}
+      ${ratedG ? `<span class="rate-badge"><i>★</i>${ar(avg)}</span>` : ''}
       ${p.popular ? '<span class="badge-top">الأكثر طلبًا</span>' : ''}
     </div>
     <div class="gcard-b">
@@ -411,7 +413,7 @@ function openProduct(id) {
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-top:12px">
       <div style="min-width:0">
         <h1 style="font-size:17px;margin:0">${esc(p.name)}</h1>
-        <div class="pcard-rate" style="margin-top:5px">${count ? starsHtml(avg) + ' <b style="color:var(--gold-l)">' + ar(avg) + '</b> (' + ar(count) + ' تقييم)' : '<span class="stars">☆☆☆☆☆</span> لسه مفيش تقييم'}</div>
+        <div class="pcard-rate" style="margin-top:5px">${(count && Number(avg) > 0) ? starsHtml(avg) + ' <b style="color:var(--gold-l)">' + ar(avg) + '</b> (' + ar(count) + ' تقييم)' : '<span class="stars">☆☆☆☆☆</span> لسه مفيش تقييم'}</div>
       </div>
       <div class="price" style="font-size:17px;white-space:nowrap">${money(p.price)}</div>
     </div>
