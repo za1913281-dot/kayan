@@ -1258,25 +1258,6 @@ async function admLoadRemote() {
       admArchivedCust = map;
     }
   }
-  if (typeof supaAdminDrivers === 'function' && typeof supaSession === 'function' && supaSession()) {
-    try {
-      const srv = await supaAdminDrivers();
-      if (Array.isArray(srv)) {
-        const local = admDriversList();
-        const byPhone = {};
-        srv.forEach((r) => { if (r && r.phone) byPhone[String(r.phone).replace(/[^0-9]/g, '')] = r; });
-        const kept = local.filter((d) => byPhone[String(d.phone || '').replace(/[^0-9]/g, '')]);
-        const seen = {};
-        kept.forEach((d) => { seen[String(d.phone || '').replace(/[^0-9]/g, '')] = 1; });
-        srv.forEach((r) => {
-          const ph = String(r.phone || '').replace(/[^0-9]/g, '');
-          if (!ph || seen[ph]) return;
-          kept.push({ id: r.id, name: r.name || '', phone: ph, email: r.email || '', active: r.suspended !== true });
-        });
-        if (JSON.stringify(kept) !== JSON.stringify(local)) admWrite(ADM_DRIVERS_KEY, kept);
-      }
-    } catch (e) {}
-  }
   if (typeof admLoadProductsRemote === 'function') await admLoadProductsRemote();
   if (route === 'admin') renderAdminApp();
 }
