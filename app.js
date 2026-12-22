@@ -886,6 +886,7 @@ function openDriverRating(orderId) {
 
 /* ===== حسابي ===== */
 let editingProfile = false;
+let accBlockedMsg = '';
 
 function profileCardHtml() {
   const letter = (profile.name || '؟').trim().charAt(0);
@@ -912,6 +913,7 @@ function profileFormHtml() {
   return `
     ${backBtn()}
     <h1 style="margin-bottom:10px">${profile.name ? 'تعديل بياناتي' : 'حسابي'}</h1>
+    ${accBlockedMsg ? `<div style="background:rgba(228,100,79,.12);border:1px solid rgba(228,100,79,.5);color:#F0A294;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.7;margin-bottom:12px;font-weight:700">${esc(accBlockedMsg)}</div>` : ''}
     <p class="hint" style="margin-bottom:10px">بياناتك بتتحفظ على جهازك وتفضل موجودة.</p>
     <div class="avatar-wrap">
       ${profile.photo
@@ -1029,7 +1031,10 @@ function renderAccount() {
     /* بنسجّل العميل على السيرفر كمان، عشان يظهر في لوحة الإدارة حتى لو لسه مطلبش */
     if (typeof supaSaveCustomer === 'function') {
       supaSaveCustomer(profile).then((r) => {
-        if (r && r.blocked) toast('الحساب ده اتحذف، مش ممكن التسجيل بيه تاني. كلّم المطعم.');
+        if (r && r.blocked) {
+          accBlockedMsg = 'الحساب ده اتحذف، مش ممكن التسجيل بيه تاني. كلّم المطعم.';
+          renderAccount();
+        }
       });
     }
     editingProfile = false;

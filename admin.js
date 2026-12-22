@@ -1107,7 +1107,18 @@ async function admCreateDriver() {
   }
   admScreen = 'drivers';
   renderAdminApp();
-  toast(rec.loginOk ? 'حساب المندوب اتعمل — يقدر يدخل بتطبيق المندوب' : 'حساب المندوب اتعمل على الجهاز — دخول السيرفر محتاج المحاولة تاني');
+  if (!rec.remoteId) {
+    const list2 = admDriversList().filter((x) => x.id !== rec.id);
+    admWrite(ADM_DRIVERS_KEY, list2);
+    renderAdminApp();
+    toast('مش قادر أعمل حساب المندوب على السيرفر — مفيش حاجة اتحفظت. جرّب تاني.');
+    return;
+  }
+  if (!rec.loginOk) {
+    toast('اتعمل صف المندوب بس الدخول مش متفعّل — جرّب «إضافة مندوب» تاني بنفس الإيميل');
+    return;
+  }
+  toast('اتعمل الحساب ✓ — المندوب يدخل بتطبيق المندوب بالإيميل والباسورد');
 }
 
 
@@ -1257,6 +1268,26 @@ async function admLoadRemote() {
       ac.forEach((x) => { if (x && x.phone) map[String(x.phone)] = 1; });
       admArchivedCust = map;
     }
+  }
+  if (typeof supaAdminDrivers === 'function' && typeof supaSession === 'function' && supaSession()) {
+    try {
+      const srv = await supaAdminDrivers();
+      if (Array.isArray(srv)) {
+        const local = admDriversList();
+        const norm = (x) => String(x || '').replace(/[^0-9]/g, '');
+        const byPhone = {};
+        srv.forEach((r) => { if (r && r.phone) byPhone[norm(r.phone)] = r; });
+        const kept = local.filter((d) => byPhone[norm(d.phone)]);
+        const seen = {};
+        kept.forEach((d) => { seen[norm(d.phone)] = 1; });
+        srv.forEach((r) => {
+          const ph = norm(r.phone);
+          if (!ph || seen[ph]) return;
+          kept.push({ id: r.id, name: r.name || '', phone: ph, email: r.email || '', active: r.suspended !== true });
+        });
+        if (JSON.stringify(kept) !== JSON.stringify(local)) admWrite(ADM_DRIVERS_KEY, kept);
+      }
+    } catch (e) {}
   }
   if (typeof admLoadProductsRemote === 'function') await admLoadProductsRemote();
   if (route === 'admin') renderAdminApp();
