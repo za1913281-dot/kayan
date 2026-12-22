@@ -1,5 +1,5 @@
 {
-  "build": "2026-12-24u",
+  "build": "2026-12-24v",
   "apps": {
     "customer": { "version": "1.0.1", "file": "kayan-customer-v1.0.1.apk" },
     "admin":    { "version": "1.0.1", "file": "kayan-admin.apk" },
