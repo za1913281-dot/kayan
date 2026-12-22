@@ -603,18 +603,25 @@ async function syncOrderStatuses() {
 /* ===== تتبع الطلب ===== */
 /* نفس مصدر بيانات «طلباتي» بالظبط: orders المحلي + syncOrderStatuses من السيرفر */
 const TRACK_STEPS = [
-  { label: 'تم استلام الطلب', sub: 'طلبك وصل المحل واتسجل', ic: '<path d="M4 5.5h16v13H4z"/><path d="m4 8.5 8 5 8-5"/>' },
-  { label: 'جاري التحضير', sub: 'المطبخ بيجهّز أوردرك دلوقتي', ic: '<path d="M5 20h14"/><path d="M7.5 20v-5.5a4.5 4.5 0 0 1 9 0V20"/>' },
-  { label: 'المندوب خده', sub: 'المندوب استلم الطلب من المحل', ic: '<circle cx="12" cy="8" r="3.2"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/>' },
-  { label: 'في الطريق', sub: 'المندوب في الطريق ليك', ic: '<path d="M2 6h11v10H2z"/><path d="M13 9h4l3 3v4h-7z"/><circle cx="6.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/>' },
+  { label: 'طلبك وصل', sub: 'المحل استلم الطلب وسجله', ic: '<path d="M4 5.5h16v13H4z"/><path d="m4 8.5 8 5 8-5"/>' },
+  { label: 'بيتحضر', sub: 'المطبخ بيجهّز أوردرك دلوقتي', ic: '<path d="M5 20h14"/><path d="M7.5 20v-5.5a4.5 4.5 0 0 1 9 0V20"/>' },
+  { label: 'في الطريق', sub: 'المندوب خد الطلب وبيروحلك', ic: '<path d="M2 6h11v10H2z"/><path d="M13 9h4l3 3v4h-7z"/><circle cx="6.5" cy="18" r="1.6"/><circle cx="16.5" cy="18" r="1.6"/>' },
   { label: 'اتسلّم', sub: 'بالهنا والشفا', ic: '<path d="m4 12.5 5 5L20 6.5"/>' }
 ];
 function orderStage(st) {
-  if (st === 'delivered') return 4;
-  if (st === 'picked') return 3;
-  if (st === 'assigned') return 2;
+  if (st === 'delivered') return 3;
+  if (st === 'picked' || st === 'assigned') return 2;
   if (st === 'accepted') return 1;
   return 0;
+}
+/* الوقت المتوقع للوصول = وقت الطلب + نص وقت التوصيل من الإعدادات */
+function etaText(o) {
+  const raw = String((STORE && STORE.delivery && STORE.delivery.time) || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const mins = parseInt(raw, 10);
+  const base = Number(o.createdAt) || Date.now();
+  const eta = new Date(base + (isNaN(mins) ? 60 : mins) * 60000);
+  const hh = eta.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
+  return 'يوصل حوالي ' + hh;
 }
 function activeOrder() {
   return orders.find((o) => o.status !== 'delivered' && o.status !== 'cancelled' && o.status !== 'rejected') || null;
@@ -631,7 +638,7 @@ function driverCardHtml(o) {
     </div>
     ${ph
       ? `<a class="drv-call" href="tel:${esc(ph)}"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5z"/></svg>اتصل بالمندوب</a>`
-      : `<span class="drv-call off" aria-disabled="true"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7 2 2 0 0 1 6.5 3.5z"/></svg>اتصل بالمندوب</span>`}
+      : ''}
   </div>
   ${ph ? '' : '<p class="drv-note">رقم المندوب هيظهر هنا لما يبدأ التوصيل.</p>'}`;
 }
@@ -651,8 +658,10 @@ function renderTrack() {
   const d = new Date(o.createdAt || Date.now());
   const when = isNaN(d.getTime()) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
   const pieces = (o.items || []).reduce((n, it) => n + (Number(it.qty) || 1), 0);
+  const statusLine = stage >= 3 ? 'طلبك وصل — بالهنا والشفا' : (stage === 2 ? ('طلبك في الطريق — ' + etaText(o)) : (stage === 1 ? 'طلبك بيتحضر دلوقتي' : 'طلبك وصل المحل'));
   page.innerHTML = `
     <h1>تتبع الطلب</h1>
+    <div class="track-status ${stage >= 3 ? 'done' : ''}">${esc(statusLine)}</div>
     <div class="track-hero">
       <div class="track-code">${esc(o.code || '')}</div>
       <div class="track-when">${esc(when)}</div>
@@ -1127,6 +1136,8 @@ function renderAdmin() {
 
 function go(name) {
   route = name;
+  /* أي تنقل بيقفل أي شيت/سكريم مفتوح — عشان مايفضلش فيه طبقة معتّمة فوق الصفحة */
+  try { const sc = $('#scrim'); const sh = $('#sheet'); if (sc) sc.classList.remove('on'); if (sh) sh.classList.remove('on'); } catch (e) {}
   document.body.classList.toggle('ad-mode', name === 'admin');
   $$('.page').forEach((p) => p.classList.toggle('on', p.id === 'page-' + name));
   const navName = (name === 'category') ? 'home' : name;
