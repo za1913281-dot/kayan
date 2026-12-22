@@ -134,7 +134,6 @@ const ADM_TILES = [
   { id: 'notifs', t: 'إشعارات', s: 'ابعت للمناديب أو العملاء', ic: 'M12 3a5 5 0 0 0-5 5v3l-2 4h14l-2-4V8a5 5 0 0 0-5-5z M10 18a2 2 0 0 0 4 0' },
   { id: 'chat', t: 'الشات', s: 'رد على كل عميل', ic: 'M21 12a8 8 0 0 1-8 8H8l-4 3v-6.5A8 8 0 0 1 12 4h1a8 8 0 0 1 8 8z' },
   { id: 'settings', t: 'الإعدادات', s: 'الهوية · التوصيل · المواعيد', ic: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7 M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z' },
-  { id: 'coupons', t: 'أكواد الخصم', s: 'نسبة أو مبلغ', ic: 'M20 12a2 2 0 0 1 2-2V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v3a2 2 0 0 1 0 4v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a2 2 0 0 1-2-2z M9 8v8' },
   { id: 'log', t: 'سجل التغييرات', s: 'مين غيّر إيه وامتى', ic: 'M12 8v5l3 2 M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9z' }
 ];
 
@@ -918,7 +917,6 @@ function admCouponsScreen() {
   if (!admCouponsData) {
     if (!admCouponsBusy && typeof supaCoupons === 'function') {
       admCouponsBusy = true;
-      supaCoupons().then((rows) => { admCouponsData = rows; admCouponsBusy = false; if (admScreen === 'coupons') renderAdminApp(); }).catch(() => { admCouponsBusy = false; });
     }
     return admHead('أكواد الخصم', 'home') + '<div class="ad-sub">بيتحمّل…</div>';
   }
@@ -1327,7 +1325,6 @@ function renderAdminApp() {
   else if (admScreen === 'chat') html = admChatList();
   else if (admScreen === 'thread') html = admThreadView(admThread);
   else if (admScreen === 'settings') html = admSettingsScreen();
-  else if (admScreen === 'coupons') html = admCouponsScreen();
   else if (admScreen === 'log') html = admLogScreen();
   else html = admHome();
   page.innerHTML = html;
