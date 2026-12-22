@@ -141,7 +141,7 @@ const SESSION_KEY = 'kh_driver_session';
 const PHOTO_KEY = 'kh_driver_photo';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ar = (n) => Number(n || 0).toLocaleString('ar-EG');
+const ar = (n) => Number(n || 0).toLocaleString('ar-EG-u-nu-latn');
 const money = (n) => ar(Math.round(Number(n || 0))) + ' ج';
 
 let session = null, me = null, orders = [], stats = null, view = 'orders', loginMode = 'email';
@@ -225,7 +225,7 @@ function renderOrders() {
 /* ===== شات الطلب (مندوب ↔ زبون) ===== */
 function drvChatTime(ts) {
   const d = new Date(ts);
-  return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
+  return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
 }
 async function loadDriverChat(o) {
   const list = $('#drvChatList');
@@ -312,7 +312,7 @@ function unreadNotifs() {
 function renderNotifBadge() {
   const b = $('#nBadge');
   const n = unreadNotifs();
-  b.textContent = n ? (n > 9 ? '٩+' : ar(n)) : '';
+  b.textContent = n ? (n > 9 ? '9+' : ar(n)) : '';
   b.style.display = n ? 'block' : 'none';
 }
 
@@ -321,7 +321,7 @@ function renderNotifs() {
   $('#viewNotifs').innerHTML = '<div class="h">الإشعارات</div>' + (notifs.length ? notifs.map(function (n) {
     const ts = Date.parse(n.created_at) || 0;
     const d = new Date(ts);
-    const when = isNaN(d) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const when = isNaN(d) ? '' : d.toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
     const fresh = ts > seen;
     return '<div class="card"><div class="sub" style="margin-top:0">' + esc(when) + (fresh ? ' · جديد' : '') + '</div><div style="font-size:14px;margin-top:6px;line-height:1.8">' + esc(n.body) + '</div></div>';
   }).join('') : '<div class="card center muted">مفيش إشعارات لسه.</div>');
@@ -339,15 +339,15 @@ function histDayKey(d) {
   catch (e) { return String(d).slice(0, 10); }
 }
 function histDayLabel(d) {
-  try { return new Intl.DateTimeFormat('ar-EG', { timeZone: HIST_TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d); }
+  try { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: HIST_TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d); }
   catch (e) { return ''; }
 }
 function histDayShort(d) {
-  try { return new Intl.DateTimeFormat('ar-EG', { timeZone: HIST_TZ, day: 'numeric', month: 'long' }).format(d); }
+  try { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: HIST_TZ, day: 'numeric', month: 'long' }).format(d); }
   catch (e) { return ''; }
 }
 function histTime(d) {
-  try { return new Intl.DateTimeFormat('ar-EG', { timeZone: HIST_TZ, hour: 'numeric', minute: '2-digit' }).format(d); }
+  try { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: HIST_TZ, hour: 'numeric', minute: '2-digit' }).format(d); }
   catch (e) { return ''; }
 }
 function histMoney(n) { return ar(Number(n) || 0) + ' ج'; }

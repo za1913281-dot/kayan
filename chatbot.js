@@ -277,7 +277,7 @@ function botStatusReply(order, wantedCode) {
   }
   const st = (BOT_STATUS()[order.status] || BOT_STATUS().new).label;
   const items = (order.items || []).map((it) => '• ' + it.name + ' × ' + botNum(it.qty) + ' — ' + botMoney(it.price * it.qty)).join('\n');
-  const when = order.createdAt ? new Date(order.createdAt).toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : '';
+  const when = order.createdAt ? new Date(order.createdAt).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : '';
   return {
     text: 'أوردر ' + order.code + ' حالته: ' + st + (when ? ' (اتعمل ' + when + ')' : '') + '.\n' + (items ? items + '\n' : '') + 'حساب الأوردر: ' + botMoney(order.total) + ' غير شامل حساب التوصيل.' + (order.status === 'delivered' ? '\nلو حبيت تقيّمه، زر «قيّم طلبك» في «طلباتي».' : ''),
     chips: ['آخر أوردر', 'أعدل الأوردر', 'عايز أطلب']
@@ -302,7 +302,7 @@ function botComplaintReply() {
 
 function botHowToReply() {
   return {
-    text: 'الطلب من التطبيق على طول:\n١) من «الأقسام» اختار القسم اللي يعجبك.\n٢) دوس على الصنف وحط الكمية، والسلة بتظهر تحت.\n٣) دوس «كمّل الأوردر» واكتب اسمك وتليفونك والعنوان.\n٤) أكّد الأوردر — والدفع كاش عند الاستلام.',
+    text: 'الطلب من التطبيق على طول:\n1) من «الأقسام» اختار القسم اللي يعجبك.\n2) دوس على الصنف وحط الكمية، والسلة بتظهر تحت.\n3) دوس «كمّل الأوردر» واكتب اسمك وتليفونك والعنوان.\n4) أكّد الأوردر — والدفع كاش عند الاستلام.',
     chips: ['المنيو والأسعار', 'التوصيل بكام؟', 'الدفع إزاي؟']
   };
 }

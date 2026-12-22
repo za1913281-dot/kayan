@@ -75,7 +75,7 @@ function admThreads() {
 
 function admTime(ts) {
   if (!ts) return '';
-  try { return new Date(ts).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+  try { return new Date(ts).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
   catch (e) { return ''; }
 }
 
@@ -852,7 +852,7 @@ function admSettingsScreen() {
 
     <div class="ad-h">التوصيل</div>
     <div class="ad-card">
-      ${field('نص وقت التوصيل', 'delivery.time', del.time, '٤٥ لـ ٦٠ دقيقة')}
+      ${field('نص وقت التوصيل', 'delivery.time', del.time, '45 لـ 60 دقيقة')}
       ${field('رسوم التوصيل (ج)', 'delivery.fee', del.fee, '0', 'number')}
       ${field('الحد الأدنى للطلب (ج)', 'delivery.min', del.min, '0', 'number')}
       ${field('توصيل مجاني فوق (ج)', 'delivery.freeOver', del.freeOver, '0', 'number')}
@@ -1115,7 +1115,7 @@ async function admOpenOrderChat(orderId, code) {
         const who = m.sender === 'customer' ? 'الزبون' : 'المندوب';
         const cls = m.sender === 'customer' ? '#FFF7E0' : '#E8F1FF';
         const t = new Date(m.created_at);
-        const when = isNaN(t.getTime()) ? '' : t.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+        const when = isNaN(t.getTime()) ? '' : t.toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
         return `<div style="background:${cls};border:1px solid #EADFCB;border-radius:10px;padding:8px 10px;margin-bottom:7px">
           <div style="font-size:10.5px;font-weight:800;color:#8a6a1f">${who} · ${when}</div>
           <div style="font-size:13px;line-height:1.7;margin-top:3px">${esc(m.body)}</div></div>`;
@@ -1254,11 +1254,11 @@ function admHistKey(d) {
   catch (e) { return String(d).slice(0, 10); }
 }
 function admHistDayLabel(d) {
-  try { return new Intl.DateTimeFormat('ar-EG', { timeZone: ADM_HIST_TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d); }
+  try { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: ADM_HIST_TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d); }
   catch (e) { return ''; }
 }
 function admHistTime(d) {
-  try { return new Intl.DateTimeFormat('ar-EG', { timeZone: ADM_HIST_TZ, hour: 'numeric', minute: '2-digit' }).format(d); }
+  try { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: ADM_HIST_TZ, hour: 'numeric', minute: '2-digit' }).format(d); }
   catch (e) { return ''; }
 }
 function admHistGroups(rows) {

@@ -19,10 +19,10 @@ const BRAND = {
   phone: '01005703783',
   email: 'za1913281@gmail.com',
   address: 'شارع الجمهورية، وسط البلد',   // ← عنوان المحل (بيانات تجريبية)
-  hours: 'يوميًا من ١١ صباحًا لـ ٢ بعد نص الليل',
+  hours: 'يوميًا من 11 صباحًا لـ 2 بعد نص الليل',
   hoursRange: { from: 11, to: 26 },       // ← فتح ١١ص وقفل ٢ بعد نص الليل (٢٦ = ٢ بعد منتصف الليل)
   delivery: {                             // ← بيانات التوصيل (مفيش سعر توصيل ولا حد أدنى — بيتفق عليه مع المندوب)
-    time: '٤٥ لـ ٦٠ دقيقة في الأوقات العادية',
+    time: '45 لـ 60 دقيقة في الأوقات العادية',
     areas: 'كل ديرمواس والمناطق اللي حواليها'
   },
   currency: 'ج',
@@ -98,7 +98,8 @@ let adminUnlocked = false;
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ar = (v) => String(v == null ? '' : v).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+/* أرقام لاتينية في كل الواجهة — وأي رقم عربي جاي من الإعدادات بيتحوّل لاتيني */
+const ar = (v) => String(v == null ? '' : v).replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 const money = (n) => ar(Math.round(Number(n) || 0)) + ' ' + BRAND.currency;
 
 function toast(msg) {
@@ -419,7 +420,7 @@ function openProduct(id) {
     </div>
     <p style="font-size:12.5px;color:var(--ink-70);margin:10px 0 14px;line-height:1.85">${esc(p.desc || '')}</p>
     <div class="row" style="margin-bottom:12px">
-      <div class="qty"><button data-q="-1">−</button><b id="sheetQty">١</b><button data-q="1">+</button></div>
+      <div class="qty"><button data-q="-1">−</button><b id="sheetQty">1</b><button data-q="1">+</button></div>
       <div style="font-size:11.5px;color:var(--ink-45)">الإجمالي <b id="sheetSum" style="color:var(--gold-l)">${money(p.price)}</b></div>
     </div>
     <button class="btn" id="sheetAdd">أضف للسلة</button>`;
@@ -637,7 +638,7 @@ function etaText(o) {
   const mins = parseInt(raw, 10);
   const base = Number(o.createdAt) || Date.now();
   const eta = new Date(base + (isNaN(mins) ? 60 : mins) * 60000);
-  const hh = eta.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
+  const hh = eta.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
   return 'يوصل حوالي ' + hh;
 }
 function activeOrder() {
@@ -673,7 +674,7 @@ function renderTrack() {
   }
   const stage = orderStage(o.status);
   const d = new Date(o.createdAt || Date.now());
-  const when = isNaN(d.getTime()) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+  const when = isNaN(d.getTime()) ? '' : d.toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
   const pieces = (o.items || []).reduce((n, it) => n + (Number(it.qty) || 1), 0);
   const statusLine = stage >= 3 ? 'طلبك وصل — بالهنا والشفا' : (stage === 2 ? ('طلبك في الطريق — ' + etaText(o)) : (stage === 1 ? 'طلبك بيتحضر دلوقتي' : 'طلبك وصل المحل'));
   page.innerHTML = `
@@ -711,7 +712,7 @@ function renderTrack() {
 function chatTime(ts) {
   const d = new Date(ts);
   if (isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
+  return d.toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
 }
 async function loadOrderChat(o) {
   const list = $('#chatList');
@@ -754,7 +755,7 @@ function renderNotifs() {
     ${list.length ? list.map((x) => {
       const ts = Date.parse(x.created_at) || 0;
       const d = new Date(ts);
-      const when = isNaN(d) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+      const when = isNaN(d) ? '' : d.toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
       return `<div class="ocard" style="padding:13px">
         <div style="font-size:10.5px;color:var(--ink-45)">${esc(when)}</div>
         <div style="font-size:14px;margin-top:6px;line-height:1.85">${esc(x.body)}</div>
@@ -980,7 +981,7 @@ function renderNotifDot() {
   if (!dot) return;
   if (!n) { dot.hidden = true; dot.textContent = ''; return; }
   dot.hidden = false;
-  dot.textContent = n > 9 ? '٩+' : String(n).toLocaleString('ar-EG');
+  dot.textContent = n > 9 ? '9+' : String(n);
 }
 
 function notifCardHtml() {
@@ -990,13 +991,13 @@ function notifCardHtml() {
   <div class="panel" style="margin-bottom:12px">
     <div style="display:flex;align-items:center;gap:8px">
       <b style="font-size:15px">الإشعارات</b>
-      ${n ? `<span style="background:#b3261e;color:#fff;border-radius:99px;font-size:11px;padding:1px 8px">${String(n).toLocaleString('ar-EG')} جديد</span>` : ''}
+      ${n ? `<span style="background:#b3261e;color:#fff;border-radius:99px;font-size:11px;padding:1px 8px">${String(n).toLocaleString('ar-EG-u-nu-latn')} جديد</span>` : ''}
     </div>
     ${list.length ? list.map((x) => {
       const ts = Date.parse(x.created_at) || 0;
       const fresh = ts > Number(notifSeen || 0);
       const d = new Date(ts);
-      const when = isNaN(d) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      const when = isNaN(d) ? '' : d.toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
       return `<div style="border-top:1px dashed #e9ddc9;margin-top:9px;padding-top:9px">
         <div style="font-size:10.5px;color:var(--ink-45)">${esc(when)}${fresh ? ' · جديد' : ''}</div>
         <div style="font-size:13.5px;margin-top:3px;line-height:1.7">${esc(x.body)}</div>
@@ -1289,7 +1290,7 @@ function khDelivRange(raw) {
     .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
   const nums = (lat.match(/\d+/g) || []).slice(0, 2);
   if (!nums.length) return '';
-  return nums.map((n) => String(parseInt(n, 10)).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d])).join('–');
+  return nums.map((n) => String(parseInt(n, 10))).join('–');
 }
 function khApplyWelcomeTime(raw) {
   const b = document.getElementById('welcomeTime');
