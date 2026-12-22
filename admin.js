@@ -1365,7 +1365,8 @@ function admDriverPage(driverId) {
   if (!d) return admHead('مندوب', 'drivers') + admEmpty('المندوب مش موجود', '');
   const st = admDriverStats(d.id);
   const rs = admDrvRemoteStats(d.id);
-  const rDelivered = rs && typeof rs.delivered === 'number' ? rs.delivered : st.delivered;
+  const histRows = admDrvHist[d.id];
+  const rDelivered = Array.isArray(histRows) ? histRows.length : (rs && typeof rs.delivered === 'number' ? rs.delivered : st.delivered);
   const rActive = rs && typeof rs.active_orders === 'number' ? rs.active_orders : st.active;
   const rCount = rs ? Number(rs.count) || 0 : st.ratings;
   const rAvg = rs ? Number(rs.avg) || 0 : (st.avg || 0);
