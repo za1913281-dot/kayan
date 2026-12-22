@@ -1115,11 +1115,11 @@ function renderSupport() {
       </form>
     </div>
 
-    <div class="section-title">أسئلة متكررة</div>
-    <div class="panel">
-      ${FAQ_ITEMS.map((f, i) => `<div style="font-size:13px;font-weight:700;margin-bottom:6px">${esc(f.q)}</div>
-      <div style="font-size:12.5px;color:var(--ink-70);${i === FAQ_ITEMS.length - 1 ? '' : 'margin-bottom:14px'}">${esc(f.a)}</div>`).join('')}
+    <div id="faqSection" style="${FAQ_ITEMS.length ? '' : 'display:none'}">
+      <div class="section-title">أسئلة متكررة</div>
+      <div class="panel" id="faqPanel">${faqItemsHtml()}</div>
     </div>`;
+  loadFaq();
   if (typeof initChat === 'function') initChat();
 }
 
@@ -1237,17 +1237,33 @@ $('#scrim').addEventListener('click', closeSheet);
 /* ===== إقلاع ===== */
 /* ===== إعدادات المتجر (بتتقرا من جدول settings وبتتطبق فورًا) ===== */
 let STORE = {};
-let FAQ_ITEMS = [
+const FAQ_DEFAULT = [
   { q: 'بتوصلوا في قد إيه؟', a: 'من ٤٥ لـ ٦٠ دقيقة في الأوقات العادية.' },
   { q: 'أقدر أدفع أونلاين؟', a: 'لأ. الدفع كاش عند الاستلام بس.' },
   { q: 'أعدّل أوردر بعد ما بعته؟', a: 'كلّمنا على 01005703783 برقم الأوردر وهنظبطه لو لسه متحضّرش.' }
 ];
+let FAQ_ITEMS = [];
+let faqLoaded = false;
+function faqItemsHtml() {
+  return FAQ_ITEMS.map((f, i) => `<div style="font-size:13px;font-weight:700;margin-bottom:6px">${esc(f.q)}</div>
+      <div style="font-size:12.5px;color:var(--ink-70);${i === FAQ_ITEMS.length - 1 ? '' : 'margin-bottom:14px'}">${esc(f.a)}</div>`).join('');
+}
+function paintFaq() {
+  const sec = document.getElementById('faqSection');
+  const panel = document.getElementById('faqPanel');
+  if (panel) panel.innerHTML = faqItemsHtml();
+  if (sec) sec.style.display = FAQ_ITEMS.length ? '' : 'none';
+}
 async function loadFaq() {
-  if (typeof supaCall !== 'function') return;
-  try {
-    const rows = await supaCall('/rest/v1/faq?select=q,a&active=eq.true&order=sort.asc,created_at.asc');
-    if (Array.isArray(rows) && rows.length) FAQ_ITEMS = rows.map((r) => ({ q: r.q, a: r.a }));
-  } catch (e) {}
+  let rows = null;
+  if (typeof supaCall === 'function') {
+    try {
+      rows = await supaCall('/rest/v1/faq?select=q,a&active=eq.true&order=sort.asc,created_at.asc');
+    } catch (e) { rows = null; }
+  }
+  FAQ_ITEMS = Array.isArray(rows) ? rows.map((r) => ({ q: r.q, a: r.a })) : FAQ_DEFAULT;
+  faqLoaded = true;
+  paintFaq();
 }
 function applyStoreSettings() {
   const s = STORE || {};
