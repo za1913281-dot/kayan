@@ -2,8 +2,8 @@
    مهم: ملفات التطبيق نفسها (app.html/app.js/admin.js/supa.js/chatbot.js) بتتجاب من الشبكة الأول
    والكاش بديل بس لو مفيش نت — عشان أي تحديث يوصل فورًا ومايفضلش الجهاز على بيلد قديم.
 */
-const VERSION = 'kayan-shop-v86';
-const BUILD = '2026-12-25d';
+const VERSION = 'kayan-shop-v87';
+const BUILD = '2026-12-25e';
 const SHELL = ['./app.html', './manifest.webmanifest', './icon.svg', './chatbot.js', './admin.js', './supa.js', './app.js', './update.js'];
 const SHELL_PATHS = new Set(SHELL.map((p) => new URL(p, self.location).pathname));
 

@@ -1337,7 +1337,8 @@ function applyStoreSettings() {
 async function loadStoreSettings() {
   if (typeof supaSettings !== 'function') return;
   try { STORE = await supaSettings(); } catch (e) { return; }
-  applyStoreSettings();
+  /* أي إعداد باظ مايقفلش باقي التطبيق — أهمهم فحص حالة الحساب */
+  try { applyStoreSettings(); } catch (e) {}
 }
 
 /* ===== حالة حساب العميل (موقوف؟) ===== */
@@ -1381,7 +1382,8 @@ let khAccountBlocked = false;
 async function checkCustomerStatus() {
   const phone = String((profile && profile.phone) || '').replace(/[^0-9]/g, '');
   const name = String((profile && profile.name) || '').trim();
-  if (phone.length < 8 || name.length < 2 || typeof supaCall !== 'function') return;
+  /* الفحص بيتعمل بالرقم لوحده — الاسم مش شرط، عشان محدش يتخطى القفل باسم فاضي */
+  if (phone.length < 8 || typeof supaCall !== 'function') return;
   try {
     const r = await supaCall('/rest/v1/rpc/customer_status', { method: 'POST', body: { p_phone: phone, p_name: name } });
     const st = String(r || '').replace(/"/g, '');
@@ -1401,7 +1403,8 @@ function boot() {
   const dv = $('#delivTime');
   if (dv) dv.textContent = BRAND.delivery.time;
   khApplyWelcomeTime(BRAND.delivery.time);
-  loadStoreSettings().then(() => checkCustomerStatus());
+  /* فحص حالة الحساب مايتعلّقش بنجاح الإعدادات — لازم يحصل في كل الأحوال */
+  Promise.resolve(loadStoreSettings()).catch(() => {}).then(() => checkCustomerStatus()).catch(() => {});
   /* الإعدادات بتتحدّث لوحدها كل دقيقة، وأول ما التطبيق يرجع للشاشة —
      عشان أي تغيير من اللوحة يوصل للزبون من غير ما يقفل التطبيق ويفتحه */
   setInterval(() => { loadStoreSettings(); }, 60000);
