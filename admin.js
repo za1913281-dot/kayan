@@ -1572,10 +1572,14 @@ function renderAdminApp() {
   }));
   $$('#page-admin [data-adm-susp]').forEach((b) => b.addEventListener('click', async () => {
     const id = b.dataset.admSusp;
-    const remote = (admRemoteDrivers || []).find((x) => x.id === id);
+    const norm = (x) => String(x || '').replace(/[^0-9]/g, '');
+    const local = admDriversList().find((x) => x.id === id) || {};
+    const remote = (admRemoteDrivers || []).find((x) => x.id === id)
+      || (admRemoteDrivers || []).find((x) => local.remoteId && x.id === local.remoteId)
+      || (admRemoteDrivers || []).find((x) => local.phone && norm(x.phone) === norm(local.phone));
     if (remote && typeof supaAuthCall === 'function') {
       b.disabled = true;
-      const r = await supaAuthCall('/rest/v1/drivers?id=eq.' + encodeURIComponent(id), {
+      const r = await supaAuthCall('/rest/v1/drivers?id=eq.' + encodeURIComponent(remote.id), {
         method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { suspended: !remote.suspended }
       });
       b.disabled = false;
