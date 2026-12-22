@@ -696,7 +696,7 @@ function chatTime(ts) {
   if (isNaN(d.getTime())) return '';
   return d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
 }
-async function loadChat(o) {
+async function loadOrderChat(o) {
   const list = $('#chatList');
   if (!list || typeof supaOrderMsgList !== 'function') return;
   let rows = [];
@@ -713,7 +713,7 @@ async function loadChat(o) {
     </div>`).join('');
   $('#chatList').scrollTop = $('#chatList').scrollHeight;
 }
-async function sendChat(o, inputEl) {
+async function sendOrderChat(o, inputEl) {
   const inp = inputEl || document.querySelector('.chat-card #chatIn') || $('#chatIn');
   if (!inp) return;
   const body = String(inp.value || '').trim();
@@ -724,7 +724,7 @@ async function sendChat(o, inputEl) {
   } catch (e) {
     toast('الرسالة مابعتتش — جرّب تاني');
   }
-  loadChat(o);
+  loadOrderChat(o);
 }
 
 function renderNotifs() {
@@ -1167,8 +1167,8 @@ function go(name) {
   if (name === 'track') {
     renderTrack();
     const o0 = activeOrder();
-    if (o0) loadChat(o0);
-    syncOrderStatuses().then((ch) => { if (ch) renderTrack(); const o1 = activeOrder(); if (o1) loadChat(o1); }).catch(() => {});
+    if (o0) loadOrderChat(o0);
+    syncOrderStatuses().then((ch) => { if (ch) renderTrack(); const o1 = activeOrder(); if (o1) loadOrderChat(o1); }).catch(() => {});
   }
   if (name === 'support') renderSupport();
   if (name === 'notifs') { renderNotifs(); loadCustNotifs(); }
@@ -1187,7 +1187,7 @@ document.addEventListener('click', (e) => {
   if (cs) {
     const card = cs.closest('.chat-card') || document;
     const o = activeOrder();
-    if (o) sendChat(o, card.querySelector('#chatIn'));
+    if (o) sendOrderChat(o, card.querySelector('#chatIn'));
     return;
   }
 
@@ -1369,5 +1369,5 @@ if (document.readyState === 'loading') {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   const t = e.target;
-  if (t && t.id === 'chatIn') { e.preventDefault(); const card = (t.closest && t.closest('.chat-card')) || document; const o = activeOrder(); if (o) sendChat(o, card.querySelector('#chatIn')); }
+  if (t && t.id === 'chatIn') { e.preventDefault(); const card = (t.closest && t.closest('.chat-card')) || document; const o = activeOrder(); if (o) sendOrderChat(o, card.querySelector('#chatIn')); }
 });
