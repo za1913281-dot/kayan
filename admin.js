@@ -1600,13 +1600,15 @@ function renderAdminApp() {
   $$('#page-admin [data-adm-omsg]').forEach((b) => b.addEventListener('click', () => admOpenOrderChat(b.dataset.admOmsg, b.dataset.admOmsgcode)));
 
   $$('#page-admin [data-adm-st]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.disabled) return;
+    b.disabled = true;
     const sess = (typeof supaSession === 'function') ? supaSession() : null;
     const r = await supaCall('/rest/v1/rpc/admin_set_status', {
       method: 'POST',
       headers: sess && sess.access_token ? { Authorization: 'Bearer ' + sess.access_token } : {},
       body: { p_order_id: b.dataset.admSt, p_status: b.dataset.admStv }
     });
-    if (!r) { toast('مش قادر أحرّك الحالة'); return; }
+    if (!r) { b.disabled = false; toast('مش قادر أحرّك الحالة'); return; }
     toast('اتغيّرت الحالة ✓');
     if (typeof admLoadRemote === 'function') admLoadRemote().catch(() => {});
     renderAdminApp();

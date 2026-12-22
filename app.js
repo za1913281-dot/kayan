@@ -510,13 +510,21 @@ function renderCheckout() {
     toast('الصنف اتشال من السلة');
   }));
   $('#confirmOrder').addEventListener('click', () => {
+    if (placingOrder) return;
     const name = $('#fName').value.trim();
     const phone = $('#fPhone').value.trim();
     const addr = $('#fAddr').value.trim();
     if (name.length < 3) { toast('اكتب اسمك'); $('#fName').focus(); return; }
     if (!/^0?1\d{9}$/.test(phone.replace(/[\s-]/g, ''))) { toast('رقم التليفون مش مظبوط'); $('#fPhone').focus(); return; }
     if (addr.length < 10) { toast('اكتب العنوان بالتفصيل'); $('#fAddr').focus(); return; }
-    placeOrder({ name, phone, addr });
+    placingOrder = true;
+    const btn = $('#confirmOrder');
+    if (btn) { btn.disabled = true; btn.textContent = 'بنأكد الأوردر…'; }
+    Promise.resolve(placeOrder({ name, phone, addr })).catch(() => {}).then(() => {
+      placingOrder = false;
+      const b2 = $('#confirmOrder');
+      if (b2) { b2.disabled = false; b2.textContent = 'تأكيد الأوردر · ' + money(cartTotal()); }
+    });
   });
 }
 
@@ -886,6 +894,7 @@ function openDriverRating(orderId) {
 
 /* ===== حسابي ===== */
 let editingProfile = false;
+let placingOrder = false;
 let accBlockedMsg = '';
 
 function profileCardHtml() {
