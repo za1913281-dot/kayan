@@ -1139,7 +1139,7 @@ function admDriverPage(driverId) {
       </div>
       <div class="ad-actions">
         <button class="mini ${d.active === false ? 'ok' : 'bad'}" data-adm-susp="${esc(d.id)}">${d.active === false ? 'تنشيط الحساب' : 'إيقاف الحساب'}</button>
-        <button class="mini ghost" data-adm-pw="${esc(d.id)}">تعيين باسورد</button>
+        <button class="mini ghost" data-adm-pw="${esc(d.id)}" data-adm-pwmail="${esc(d.email || '')}">تعيين باسورد</button>
       </div>
     </div>
     <div class="ad-stats">
@@ -1562,11 +1562,14 @@ function renderAdminApp() {
     const pw = window.prompt('باسورد جديد للمندوب (٨ حروف على الأقل):');
     if (!pw) return;
     if (pw.length < 8) { toast('الباسورد قصير — ٨ حروف على الأقل'); return; }
-    const sess = (typeof supaSession === 'function') ? supaSession() : null;
-    const r = await supaCall('/rest/v1/rpc/admin_reset_driver_password', {
+    const mail = (b.dataset.admPwmail || '').trim().toLowerCase();
+    if (!mail) { toast('المندوب ده ملوش إيميل — اعمله إيميل الأول'); return; }
+    const rows = await supaAuthCall('/rest/v1/drivers?select=id&email=eq.' + encodeURIComponent(mail), { method: 'GET' });
+    const realId = Array.isArray(rows) && rows[0] ? rows[0].id : null;
+    if (!realId) { toast('مش لاقي حساب المندوب على السيرفر'); return; }
+    const r = await supaAuthCall('/rest/v1/rpc/admin_reset_driver_password', {
       method: 'POST',
-      headers: sess && sess.access_token ? { Authorization: 'Bearer ' + sess.access_token } : {},
-      body: { p_driver: b.dataset.admPw, p_password: pw }
+      body: { p_driver: realId, p_password: pw }
     });
     toast(r ? 'الباسورد اتغيّر ✓' : 'مش قادر أغيّر الباسورد');
   }));
