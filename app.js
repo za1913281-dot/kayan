@@ -1401,6 +1401,11 @@ function boot() {
   if (dv) dv.textContent = BRAND.delivery.time;
   khApplyWelcomeTime(BRAND.delivery.time);
   loadStoreSettings().then(() => checkCustomerStatus());
+  /* الإعدادات بتتحدّث لوحدها كل دقيقة، وأول ما التطبيق يرجع للشاشة —
+     عشان أي تغيير من اللوحة يوصل للزبون من غير ما يقفل التطبيق ويفتحه */
+  setInterval(() => { loadStoreSettings(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadStoreSettings(); });
+  window.addEventListener('focus', () => { loadStoreSettings(); });
   loadFaq();
   renderCartBar();
   const h = (location.hash || '#/home').replace('#/', '');
