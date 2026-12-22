@@ -1237,11 +1237,6 @@ $('#scrim').addEventListener('click', closeSheet);
 /* ===== إقلاع ===== */
 /* ===== إعدادات المتجر (بتتقرا من جدول settings وبتتطبق فورًا) ===== */
 let STORE = {};
-const FAQ_DEFAULT = [
-  { q: 'بتوصلوا في قد إيه؟', a: 'من ٤٥ لـ ٦٠ دقيقة في الأوقات العادية.' },
-  { q: 'أقدر أدفع أونلاين؟', a: 'لأ. الدفع كاش عند الاستلام بس.' },
-  { q: 'أعدّل أوردر بعد ما بعته؟', a: 'كلّمنا على 01005703783 برقم الأوردر وهنظبطه لو لسه متحضّرش.' }
-];
 let FAQ_ITEMS = [];
 let faqLoaded = false;
 function faqItemsHtml() {
@@ -1261,7 +1256,7 @@ async function loadFaq() {
       rows = await supaCall('/rest/v1/faq?select=q,a&active=eq.true&order=sort.asc,created_at.asc');
     } catch (e) { rows = null; }
   }
-  FAQ_ITEMS = Array.isArray(rows) ? rows.map((r) => ({ q: r.q, a: r.a })) : FAQ_DEFAULT;
+  FAQ_ITEMS = Array.isArray(rows) ? rows.map((r) => ({ q: r.q, a: r.a })) : [];
   faqLoaded = true;
   paintFaq();
 }
