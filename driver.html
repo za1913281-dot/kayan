@@ -425,21 +425,25 @@ $('#lgToggle').addEventListener('click', (e) => {
   $('#lgToggle').textContent = loginMode === 'phone' ? 'الدخول بالإيميل بدل الرقم' : 'الدخول بالرقم بدل الإيميل';
 });
 $('#btnOut').addEventListener('click', () => { saveSession(null); session = null; me = null; orders = []; showApp(false); $('#lgPass').value = ''; });
-$('#tabOrders').addEventListener('click', () => {
-  view = 'orders';
-  $('#viewOrders').classList.remove('hide'); $('#viewMe').classList.add('hide'); $('#viewNotifs').classList.add('hide');
-  $('#tabOrders').classList.add('on'); $('#tabMe').classList.remove('on'); $('#tabNotifs').classList.remove('on');
-});
-$('#tabMe').addEventListener('click', () => {
-  view = 'me';
-  $('#viewMe').classList.remove('hide'); $('#viewOrders').classList.add('hide'); $('#viewNotifs').classList.add('hide');
-  $('#tabMe').classList.add('on'); $('#tabOrders').classList.remove('on'); $('#tabNotifs').classList.remove('on');
-});
-$('#tabNotifs').addEventListener('click', () => {
-  view = 'notifs';
-  $('#viewNotifs').classList.remove('hide'); $('#viewOrders').classList.add('hide'); $('#viewMe').classList.add('hide');
-  $('#tabNotifs').classList.add('on'); $('#tabOrders').classList.remove('on'); $('#tabMe').classList.remove('on');
-  renderNotifs();
+/* التنقل بين التابات بيدخل في تاريخ المتصفح — الرجوع يرجّع تاب واحد مش يخرج من التطبيق */
+function setView(v, push) {
+  view = v;
+  $('#viewOrders').classList.toggle('hide', v !== 'orders');
+  $('#viewMe').classList.toggle('hide', v !== 'me');
+  $('#viewNotifs').classList.toggle('hide', v !== 'notifs');
+  $('#tabOrders').classList.toggle('on', v === 'orders');
+  $('#tabMe').classList.toggle('on', v === 'me');
+  $('#tabNotifs').classList.toggle('on', v === 'notifs');
+  if (v === 'notifs') renderNotifs();
+  if (push) { try { history.pushState({ khView: v }, '', location.href); } catch (e) {} }
+}
+$('#tabOrders').addEventListener('click', () => setView('orders', true));
+$('#tabMe').addEventListener('click', () => setView('me', true));
+$('#tabNotifs').addEventListener('click', () => setView('notifs', true));
+window.addEventListener('popstate', function () {
+  try {
+    if (typeof view !== 'undefined' && view !== 'orders') { setView('orders', false); }
+  } catch (e) {}
 });
 $('#photoPick').addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0];

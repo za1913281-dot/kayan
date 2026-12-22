@@ -1200,10 +1200,23 @@ function go(name) {
   if (name === 'admin') renderAdmin();
   renderCartBar();
   window.scrollTo(0, 0);
-  if (location.hash !== '#/' + name) history.replaceState(null, '', '#/' + name);
+  /* كل تنقل بيدخل في تاريخ المتصفح — عشان زرار/إيماءة الرجوع ترجّع خطوة جوه التطبيق */
+  if (location.hash !== '#/' + name) {
+    try { history.pushState({ khRoute: name }, '', '#/' + name); }
+    catch (e) { history.replaceState(null, '', '#/' + name); }
+  }
 }
 
-function openSheet() { $('#scrim').classList.add('on'); $('#sheet').classList.add('on'); }
+function openSheet() {
+  $('#scrim').classList.add('on'); $('#sheet').classList.add('on');
+  try { history.pushState({ khSheet: 1 }, '', location.href); } catch (e) {}
+}
+window.addEventListener('popstate', function () {
+  try {
+    const sh = $('#sheet');
+    if (sh && sh.classList.contains('on')) { closeSheet(); }
+  } catch (e) {}
+});
 function closeSheet() { $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); }
 
 /* ===== ربط ===== */

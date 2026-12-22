@@ -623,13 +623,26 @@ async function admSetCategoryImage(cat, dataUrl) {
 /* شاشة تفاصيل الطلب — خط كبير يتقري من بعيد */
 /* الشاشة اللي اتعمل منها فتح التفاصيل — الرجوع يرجّع لنفس المكان */
 let admOrderFrom = 'orders';
+/* مسار التنقل جوه اللوحة: كل خطوة بتتحفظ، وزرار/إيماءة الرجوع بترجّع خطوة واحدة */
+let admNavStack = [];
+function admNav(screen, thread) {
+  if (screen === admScreen && (thread || null) === (admThread || null)) { renderAdminApp(); return; }
+  admNavStack.push({ s: admScreen, t: admThread || null });
+  admScreen = screen;
+  admThread = thread || null;
+  renderAdminApp();
+  try { history.pushState({ khAdm: admNavStack.length }, '', location.href); } catch (e) {}
+}
 window.addEventListener('popstate', function () {
   try {
-    if (typeof admScreen !== 'undefined' && admScreen === 'order') {
-      admScreen = admOrderFrom || 'orders';
-      admThread = null;
-      renderAdminApp();
-    }
+    const wrap = document.getElementById('admConfirmWrap');
+    if (wrap) { wrap.remove(); return; }
+    if (typeof admScreen === 'undefined') return;
+    if (admScreen === 'home') return; /* الرئيسية: الرجوع يخرج من اللوحة زي أي موقع */
+    const prev = admNavStack.pop();
+    admScreen = prev ? prev.s : 'home';
+    admThread = prev ? prev.t : null;
+    renderAdminApp();
   } catch (e) {}
 });
 
@@ -1477,9 +1490,9 @@ function renderAdminApp() {
   page.innerHTML = html;
 
   $$('#page-admin [data-adm-go]').forEach((b) => b.addEventListener('click', () => {
-    admScreen = b.dataset.admGo;
-    if (admScreen === 'home') admThread = null;
-    renderAdminApp();
+    const target = b.dataset.admGo;
+    if (target === 'home') { admThread = null; admScreen = 'home'; admNavStack = []; renderAdminApp(); return; }
+    admNav(target, null);
     /* شاشة الأوردرات والمناديب بتقرا من السيرفر كل مرة عشان الحالة متبقى قديمة */
     if ((admScreen === 'orders' || admScreen === 'drivers' || admScreen === 'customers') && typeof supaSession === 'function' && supaSession()) {
       admLoadRemote().catch(() => {});
@@ -1487,21 +1500,20 @@ function renderAdminApp() {
   }));
   $$('#page-admin [data-adm-order]').forEach((b) => b.addEventListener('click', () => {
     admOrderFrom = (admScreen && admScreen !== 'order') ? admScreen : 'orders';
-    admThread = b.dataset.admOrder; admScreen = 'order'; renderAdminApp();
-    try { history.pushState({ khAdmOrder: 1 }, '', location.href); } catch (e) {}
+    admNav('order', b.dataset.admOrder);
   }));
   $$('#page-admin [data-adm-orderback]').forEach((b) => b.addEventListener('click', () => {
+    try { if (history.state && history.state.khAdm) { history.back(); return; } } catch (e) {}
     admScreen = admOrderFrom || 'orders'; admThread = null; renderAdminApp();
-    try { if (history.state && history.state.khAdmOrder) history.back(); } catch (e) {}
   }));
   $$('#page-admin [data-adm-cust]').forEach((b) => b.addEventListener('click', () => {
-    admThread = b.dataset.admCust; admScreen = 'customer'; renderAdminApp();
+    admNav('customer', b.dataset.admCust);
   }));
   $$('#page-admin [data-adm-chat]').forEach((b) => b.addEventListener('click', () => {
     admThread = b.dataset.admChat;
     const list = admThreadGet(admThread).map((m) => Object.assign({}, m, { seen: true }));
     admWrite(admThreadKey(admThread), list);
-    admScreen = 'thread'; renderAdminApp();
+    admNav('thread', admThread);
   }));
   $$('#page-admin [data-adm-act]').forEach((b) => b.addEventListener('click', async () => {
     const next = b.dataset.admAct === 'accept' ? 'accepted' : b.dataset.admAct === 'reject' ? 'rejected' : 'delivered';
@@ -1680,7 +1692,7 @@ function renderAdminApp() {
     toast(next ? 'الصنف رجع متاح' : 'الصنف بقى مش متاح');
   }));
   $$('#page-admin [data-adm-driver]').forEach((b) => b.addEventListener('click', () => {
-    admThread = b.dataset.admDriver; admScreen = 'driver'; renderAdminApp();
+    admNav('driver', b.dataset.admDriver);
   }));
   $$('#page-admin [data-adm-susp]').forEach((b) => b.addEventListener('click', async () => {
     const id = b.dataset.admSusp;
@@ -2028,7 +2040,7 @@ function renderAdminApp() {
     toast('اتبعت لـ ' + t.label);
   }));
   const addDrv = $('#admAddDriver');
-  if (addDrv) addDrv.addEventListener('click', () => { admScreen = 'driverNew'; renderAdminApp(); });
+  if (addDrv) addDrv.addEventListener('click', () => { admNav('driverNew', null); });
   const saveDrv = $('#drvSave');
   if (saveDrv) saveDrv.addEventListener('click', () => { admCreateDriver(); });
   const cf = $('#admChatForm');
