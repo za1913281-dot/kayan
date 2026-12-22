@@ -1346,6 +1346,21 @@ function adminEmail() {
   const s = STORE || {};
   return String((s.contact && s.contact.email) || '').trim();
 }
+/* قفل كامل: نخفي كل حاجة غير شاشة القفل — مفيش تابات ولا سلة ولا أي تفاعل */
+function khLockApp(screenId) {
+  if (!document.getElementById('khLockStyle')) {
+    const st = document.createElement('style');
+    st.id = 'khLockStyle';
+    st.textContent = 'body.kh-locked > *:not(#' + screenId + '){display:none!important}' +
+      'body.kh-locked{overflow:hidden!important}';
+    document.head.appendChild(st);
+  } else {
+    const st = document.getElementById('khLockStyle');
+    st.textContent = 'body.kh-locked > *:not(#' + screenId + '){display:none!important}' +
+      'body.kh-locked{overflow:hidden!important}';
+  }
+  document.body.classList.add('kh-locked');
+}
 function showSuspendedScreen() {
   if (document.getElementById('suspScreen')) return;
   const mail = adminEmail();
@@ -1363,6 +1378,7 @@ function showSuspendedScreen() {
     (href ? '<a href="' + href + '" style="display:inline-block;background:linear-gradient(180deg,#EBCB63,#D4AF37);color:#1A1408;font-weight:900;text-decoration:none;padding:14px 22px;border-radius:14px;font-size:14px">تواصل مع الإدارة</a>' : '<div style="color:#9A8B7B;font-size:12.5px">الإدارة مش حاطة إيميل في الإعدادات.</div>') +
     '</div>';
   document.body.appendChild(d);
+  khLockApp('suspScreen');
 }
 function showDeletedScreen() {
   if (document.getElementById('delScreen')) return;
@@ -1377,6 +1393,7 @@ function showDeletedScreen() {
     (mail ? '<div style="margin-top:12px;font-size:12.5px;color:#9A8B7B">أو على الإيميل <b dir="ltr" style="color:#D4AF37">' + esc(mail) + '</b></div>' : '') +
     '</div>';
   document.body.appendChild(d);
+  khLockApp('delScreen');
 }
 let khAccountBlocked = false;
 async function checkCustomerStatus() {
