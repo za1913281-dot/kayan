@@ -39,7 +39,7 @@ function admCustList() {
     if (!key) return;
     if (!map[key]) map[key] = { phone: key, name: r.name || '', count: 0, total: 0, last: Date.parse(r.last_seen) || 0, address: '', codes: [] };
     const c = map[key];
-    if (!c.name && r.name) c.name = r.name;
+    if (r.name) c.name = r.name;
     c.registeredAt = Date.parse(r.created_at) || 0;
     if (!c.last && r.last_seen) c.last = Date.parse(r.last_seen) || 0;
   });
@@ -757,7 +757,6 @@ function admCustomersScreen() {
           <div class="ad-sub">${ar(c.count)} أوردر · ${c.total ? 'دفع ' + money(c.total) : 'لسه مطلبش'}${c.registeredAt ? ' · سجّل ' + esc(admTime(c.registeredAt)) : ''}</div>
         </button>
         <div class="ad-actions" style="padding:0 12px 11px">
-          <button type="button" class="mini bad" data-adm-delcust="${esc(c.phone)}" data-adm-delcustname="${esc(c.name || '')}" data-adm-delcustn="${c.count}">حذف العميل</button>
         </div>
       </div>`).join('') : admEmpty('مفيش عملاء لسه', 'أي عميل يعمل أوردر من التطبيق بيتسجل هنا بتليفونه.')}`;
 }
@@ -775,7 +774,6 @@ function admCustomer(phone) {
     <div class="ad-sub" dir="ltr" style="text-align:start;margin:10px 0">${esc(phone)}</div>
     ${c && c.address ? `<div class="ad-sub" style="margin-bottom:10px">${esc(c.address)}</div>` : ''}
     <button class="btn ghost sm" data-adm-chat="${esc(phone)}" style="width:100%;margin-bottom:10px">افتح الشات معاه</button>
-    <button class="btn sm" data-adm-delcust="${esc(phone)}" data-adm-delcustname="${esc((c && c.name) || '')}" data-adm-delcustn="${c ? c.count : 0}" style="width:100%;margin-bottom:12px;background:#FDECEC;color:#B02A2A;border:1.5px solid #F6D2D2;box-shadow:none">حذف العميل من السيستم</button>
     ${hisOrders.map((o) => `
       <div class="ad-card">
         <div class="ad-row1"><b>${esc(o.code)}</b><span class="chip ${admSt(o.status).cls}">${admSt(o.status).label}</span><b style="margin-inline-start:auto">${money(o.total)}</b></div>
