@@ -893,6 +893,7 @@ function profileCardHtml() {
   return `
     ${backBtn()}
     <h1 style="margin-bottom:14px">حسابي</h1>
+    ${accBlockedMsg ? `<div style="background:rgba(228,100,79,.12);border:1px solid rgba(228,100,79,.5);color:#F0A294;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.7;margin-bottom:12px;font-weight:700">${esc(accBlockedMsg)}</div>` : ''}
     <div class="acc-card">
       <button class="avatar-btn" id="editAvatar" aria-label="تعديل">
         ${profile.photo ? `<img src="${profile.photo}" alt="" />` : `<span>${esc(letter)}</span>`}
@@ -1260,6 +1261,38 @@ async function loadStoreSettings() {
   applyStoreSettings();
 }
 
+/* ===== حالة حساب العميل (موقوف؟) ===== */
+function adminEmail() {
+  const s = STORE || {};
+  return String((s.contact && s.contact.email) || '').trim();
+}
+function showSuspendedScreen() {
+  if (document.getElementById('suspScreen')) return;
+  const mail = adminEmail();
+  const nm = String(profile.name || '').trim();
+  const ph = String(profile.phone || '').trim();
+  const subj = encodeURIComponent('استفسار عن إيقاف الحساب — ' + (nm || ph));
+  const bodyTxt = 'الاسم: ' + nm + '\nرقم التليفون: ' + ph + '\n\nعايز أعرف سبب إيقاف حسابي، وأرجو مراجعته.';
+  const href = mail ? ('mailto:' + mail + '?subject=' + subj + '&body=' + encodeURIComponent(bodyTxt)) : '';
+  const d = document.createElement('div');
+  d.id = 'suspScreen';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0B0908;display:flex;align-items:center;justify-content:center;padding:22px;text-align:center';
+  d.innerHTML = '<div style="max-width:380px">' +
+    '<div style="font-size:20px;font-weight:900;color:#E4644F;margin-bottom:10px">حسابك تم إيقافه من الإدارة</div>' +
+    '<div style="font-size:13.5px;line-height:1.9;color:#CDBFAE;margin-bottom:18px">لو عايز تعرف السبب أو ترجع تستخدم التطبيق، كلّم الإدارة على الإيميل' + (mail ? ' <b dir="ltr" style="color:#D4AF37">' + esc(mail) + '</b>' : '') + '.</div>' +
+    (href ? '<a href="' + href + '" style="display:inline-block;background:linear-gradient(180deg,#EBCB63,#D4AF37);color:#1A1408;font-weight:900;text-decoration:none;padding:14px 22px;border-radius:14px;font-size:14px">تواصل مع الإدارة</a>' : '<div style="color:#9A8B7B;font-size:12.5px">الإدارة مش حاطة إيميل في الإعدادات.</div>') +
+    '</div>';
+  document.body.appendChild(d);
+}
+async function checkCustomerStatus() {
+  const phone = String((profile && profile.phone) || '').replace(/[^0-9]/g, '');
+  if (phone.length < 8 || typeof supaCall !== 'function') return;
+  try {
+    const r = await supaCall('/rest/v1/rpc/customer_status', { method: 'POST', body: { p_phone: phone } });
+    if (String(r || '').replace(/"/g, '') === 'suspended') showSuspendedScreen();
+  } catch (e) {}
+}
+
 function boot() {
   $('#brandLogo').src = IMG.logo;
   $('#brandName').textContent = BRAND.name;
@@ -1269,6 +1302,7 @@ function boot() {
   if (loc) loc.textContent = 'التوصيل إلى: ' + BRAND.address;
   const dv = $('#delivTime');
   if (dv) dv.textContent = BRAND.delivery.time;
+  loadStoreSettings().then(() => checkCustomerStatus());
   renderCartBar();
   const h = (location.hash || '#/home').replace('#/', '');
   go(['home', 'category', 'checkout', 'orders', 'track', 'account', 'support', 'notifs', 'admin'].includes(h) ? h : 'home');

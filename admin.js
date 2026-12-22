@@ -181,6 +181,7 @@ function admHome() {
 
 /* ===== الإشعارات ===== */
 let admNotifMode = 'all_customers';
+let admSuspCust = {};
 let admNotifPick = null;
 let admNotifQuery = '';
 
@@ -774,6 +775,10 @@ function admCustomer(phone) {
     <div class="ad-sub" dir="ltr" style="text-align:start;margin:10px 0">${esc(phone)}</div>
     ${c && c.address ? `<div class="ad-sub" style="margin-bottom:10px">${esc(c.address)}</div>` : ''}
     <button class="btn ghost sm" data-adm-chat="${esc(phone)}" style="width:100%;margin-bottom:10px">افتح الشات معاه</button>
+    ${(admSuspCust[String(phone).replace(/[^0-9]/g, '')] ? `
+    <button class="btn sm" data-adm-suspcust="${esc(phone)}" style="width:100%;margin-bottom:8px;background:#E8F5EC;color:#1F7A4D;border:1.5px solid #C6E5D3;box-shadow:none">تنشيط حساب العميل</button>
+    <div class="ad-sub" style="text-align:center;margin-bottom:10px">الحساب <b style="color:#B8860B">موقوف</b> — العميل مش قادر يستخدم التطبيق</div>` : `
+    <button class="btn sm" data-adm-suspcust="${esc(phone)}" style="width:100%;margin-bottom:8px;background:#FFF7E0;color:#8A6A1E;border:1.5px solid #F0DFB8;box-shadow:none">إيقاف حساب العميل</button>`)}
     <button class="btn sm" data-adm-delcust="${esc(phone)}" data-adm-delcustname="${esc((c && c.name) || '')}" data-adm-delcustn="${c ? c.count : 0}" style="width:100%;margin-bottom:12px;background:#FDECEC;color:#B02A2A;border:1.5px solid #F6D2D2;box-shadow:none">حذف العميل من السيستم</button>
     ${hisOrders.map((o) => `
       <div class="ad-card">
@@ -1257,8 +1262,13 @@ async function admLoadRemote() {
   }
   try {
     if (typeof supaAuthCall === 'function') {
-      const reg = await supaAuthCall('/rest/v1/customers?select=phone,name,created_at,last_seen&order=created_at.desc&limit=2000');
-      if (Array.isArray(reg)) admRegCustomers = reg;
+      const reg = await supaAuthCall('/rest/v1/customers?select=phone,name,created_at,last_seen,suspended&order=created_at.desc&limit=2000');
+      if (Array.isArray(reg)) {
+        admRegCustomers = reg;
+        const sm = {};
+        reg.forEach((r) => { if (r && r.suspended) sm[String(r.phone || '').replace(/[^0-9]/g, '')] = 1; });
+        admSuspCust = sm;
+      }
     }
   } catch (e) {}
   if (typeof supaArchivedCustomers === 'function') {
@@ -1670,6 +1680,21 @@ function renderAdminApp() {
       }
     });
   }));
+  $$('#page-admin [data-adm-suspcust]').forEach((b) => b.addEventListener('click', async () => {
+    const ph = String(b.dataset.admSuspcust || '').replace(/[^0-9]/g, '');
+    if (!ph) return;
+    const now = !!admSuspCust[ph];
+    b.disabled = true;
+    const r = await supaAuthCall('/rest/v1/customers?phone=eq.' + encodeURIComponent(ph), {
+      method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: { suspended: !now }
+    });
+    b.disabled = false;
+    if (r === null) { toast('مش قادر أغيّر حالة العميل'); return; }
+    if (now) delete admSuspCust[ph]; else admSuspCust[ph] = 1;
+    renderAdminApp();
+    toast(now ? 'حساب العميل رجع نشط' : 'حساب العميل اتوقف');
+  }));
+
   $$('#page-admin [data-adm-delcust]').forEach((b) => b.addEventListener('click', () => {
     const phone = b.dataset.admDelcust;
     const nm = b.dataset.admDelcustname || phone;
